@@ -530,7 +530,8 @@ details li b { color: var(--ink); font-weight: 600; }
 .kbbar { display: flex; gap: 6px; margin-top: 10px; }
 .kbbar .mini { flex: 1; min-height: 38px; padding: 6px 8px; font-size: 13px; }
 .kbbar .mini[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-ink); border-color: transparent; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
-.kbwrap { margin-top: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: none; border-radius: 0 0 8px 8px; }
+#plMsg:empty { display: none; }
+.kbwrap { margin-top: 10px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: none; border-radius: 0 0 8px 8px; }
 .kbwrap::-webkit-scrollbar { display: none; }
 .kbwrap.scroll { touch-action: pan-x; }
 .kbwrap.scroll .kb { touch-action: pan-x; }
@@ -957,17 +958,17 @@ details li b { color: var(--ink); font-weight: 600; }
           <div class="field"><label class="lab" for="plSnd">Sound</label><select class="select" id="plSnd"></select></div>
           <label class="tog" style="margin-top:8px"><span>Hold notes (like a sustain pedal)</span><input class="sw" id="plHold" type="checkbox"></label>
           <div class="kbbar" id="plKM" role="group" aria-label="Touch does"><button type="button" class="mini" data-m="play" aria-pressed="true">Play</button><button type="button" class="mini" data-m="scroll" aria-pressed="false">Slide the keyboard</button></div>
-          <div class="kbwrap" id="plKbW"><div class="kb" id="plKbA" aria-label="Keyboard, 88 keys"></div></div>
           <div class="kbnav"><button type="button" class="mini" id="plKPrev" aria-label="Move one octave left">◂</button><input type="range" id="plKPos" min="0" max="1000" step="1" value="0" aria-label="Move along the keyboard"><button type="button" class="mini" id="plKNext" aria-label="Move one octave right">▸</button></div>
           <p class="note kbpos" id="plKInfo" style="margin:4px 0 0"></p>
+          <div class="kbwrap" id="plKbW"><div class="kb" id="plKbA" aria-label="Keyboard, 88 keys"></div></div>
         </div>
 
         <div id="plHarm" hidden>
           <label class="tog"><span>Drone (soft Sa and Pa)</span><input class="sw" id="plDrone" type="checkbox"></label>
           <div class="kbbar" id="plHM" role="group" aria-label="Touch does"><button type="button" class="mini" data-m="play" aria-pressed="true">Play</button><button type="button" class="mini" data-m="scroll" aria-pressed="false">Slide the keyboard</button></div>
-          <div class="kbwrap" id="plHbW"><div class="kb" id="plHbA" aria-label="Harmonium keyboard"></div></div>
           <div class="kbnav"><button type="button" class="mini" id="plHPrev" aria-label="Move one octave left">◂</button><input type="range" id="plHPos" min="0" max="1000" step="1" value="0" aria-label="Move along the keyboard"><button type="button" class="mini" id="plHNext" aria-label="Move one octave right">▸</button></div>
           <p class="note kbpos" id="plHInfo" style="margin:4px 0 0"></p>
+          <div class="kbwrap" id="plHbW"><div class="kb" id="plHbA" aria-label="Harmonium keyboard"></div></div>
         </div>
 
         <div id="plDrums" hidden>
@@ -1002,7 +1003,7 @@ details li b { color: var(--ink); font-weight: 600; }
 
   <div class="pane" id="paneGuide" role="tabpanel" aria-labelledby="tabGuide" hidden>
     <section class="case" aria-label="User guide">
-      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v20</span></div>
+      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v21</span></div>
       <span class="lab" id="gLangLabel">Language</span>
       <div class="seg" role="group" aria-labelledby="gLangLabel">
         <button type="button" id="gEn" aria-pressed="true">English</button>
@@ -3564,12 +3565,12 @@ function wavParts(L, R, sr) {
     o += gs.sel(10, 40, 280, 'Grand piano') + gs.N(2, 52, 0);
     o += gs.tog(72, 'Hold notes', false) + gs.N(3, 81, 0);
     o += gs.seg(10, 100, 280, ['Play', 'Slide the keyboard'], 0) + gs.N(4, 112, 0);
-    for (var k = 0; k < 7; k++) o += gs.R(6 + k * 38, 134, 36, 56, 'b', 4);
-    [1, 2, 4, 5, 6].forEach(function (k) { o += gs.R(6 + k * 38 - 9, 134, 18, 34, 'bd', 3); });
-    o += gs.N(5, 162, 0);
-    o += gs.O(26, 212, 11, 'b') + gs.T(26, 217, '◂', 't', 'middle') + gs.slider(48, 212, 200, 0.3) + gs.O(272, 212, 11, 'b') + gs.T(272, 217, '▸', 't', 'middle') + gs.N(6, 212, 0);
-    o += gs.T(10, 246, 'Volume', 'tm') + gs.slider(62, 243, 190, 0.8) + gs.N(7, 243, 0);
-    return gs.fig(258, o, l);
+    o += gs.O(26, 144, 11, 'b') + gs.T(26, 149, '◂', 't', 'middle') + gs.slider(48, 144, 200, 0.3) + gs.O(272, 144, 11, 'b') + gs.T(272, 149, '▸', 't', 'middle') + gs.N(5, 144, 0);
+    for (var k = 0; k < 7; k++) o += gs.R(6 + k * 38, 170, 36, 56, 'b', 4);
+    [1, 2, 4, 5, 6].forEach(function (k) { o += gs.R(6 + k * 38 - 9, 170, 18, 34, 'bd', 3); });
+    o += gs.N(6, 198, 0);
+    o += gs.T(10, 256, 'Volume', 'tm') + gs.slider(62, 253, 190, 0.8) + gs.N(7, 253, 0);
+    return gs.fig(268, o, l);
   };
   GF.drills = function (l) {
     var o = gs.R(10, 8, 280, 88, 'b', 12) + gs.O(32, 32, 12, 'fp') + gs.T(32, 37, '1', 'tp', 'middle') + gs.T(54, 28, 'The Vowel Anchor', 't') + gs.T(54, 42, 'Land the vowel on every beat.', 'tm') + gs.T(54, 56, 'Beginner · 80 BPM · 4/4', 'tm') + gs.T(54, 70, '±35 ms · 80% of beats', 'tm');
@@ -3789,8 +3790,8 @@ function wavParts(L, R, sr) {
           X('**Sound.** Choose a sound for the keyboard. Piano: Grand piano and Electric piano. Synthesizer: Warm pad, Supersaw, Bright lead, Square lead, Synth bass, Synth brass and Soft pluck. Other: Organ, Strings, Flute, Marimba and Bell.', '**आवाज़।** कीबोर्ड के लिए आवाज़ चुनें। Piano: Grand piano और Electric piano। Synthesizer: Warm pad, Supersaw, Bright lead, Square lead, Synth bass, Synth brass और Soft pluck। Other: Organ, Strings, Flute, Marimba और Bell।'),
           X('**Hold notes.** When it is on, a note keeps sounding for a few seconds after you lift your finger, like a sustain pedal. Switch it off and they stop.', '**Hold notes.** चालू हो तो उँगली हटाने के बाद भी सुर कुछ सेकंड बजता रहता है, जैसे सस्टेन पेडल। बंद करने पर वे रुक जाते हैं।'),
           X('**Play or Slide the keyboard.** In **Play**, touching a key makes a sound. In **Slide the keyboard**, dragging moves the keyboard sideways and nothing sounds, so you can reach other octaves.', '**Play या Slide the keyboard।** **Play** में कुंजी छूने पर आवाज़ आती है। **Slide the keyboard** में उँगली फेरने से कीबोर्ड बग़ल में खिसकता है और आवाज़ नहीं आती, ताकि आप दूसरे सप्तकों तक पहुँच सकें।'),
+          X('**Move along the keyboard.** Drag the slider, or press **◂** and **▸** to move one octave. The line under the slider says which notes are on screen. It sits above the keys, so a finger that is playing cannot slide the view by mistake.', '**कीबोर्ड पर आगे-पीछे जाएँ।** स्लाइडर खींचें, या एक सप्तक आगे-पीछे जाने के लिए **◂** और **▸** दबाएँ। स्लाइडर के नीचे की पंक्ति बताती है कि कौन से सुर स्क्रीन पर हैं। यह कुंजियों के ऊपर है, इसलिए बजाते समय उँगली से दृश्य गलती से नहीं खिसकेगा।'),
           X('**The keys.** A full piano of 88 keys, from A0 to C8. Touch with several fingers at once, and in Play slide a finger along the keys to glide. The names follow your note-name setting, C D E or Sa Re Ga.', '**कुंजियाँ।** पूरा पियानो, 88 कुंजियाँ, A0 से C8 तक। एक साथ कई उँगलियों से छुएँ, और Play में उँगली कुंजियों पर सरकाकर फिसलें। नाम आपकी सुर-नाम सेटिंग के अनुसार आते हैं, C D E या सा रे ग।'),
-          X('**Move along the keyboard.** Drag the slider, or press **◂** and **▸** to move one octave. The line under the keys says which notes are on screen.', '**कीबोर्ड पर आगे-पीछे जाएँ।** स्लाइडर खींचें, या एक सप्तक आगे-पीछे जाने के लिए **◂** और **▸** दबाएँ। कुंजियों के नीचे की पंक्ति बताती है कि कौन से सुर स्क्रीन पर हैं।'),
           X('**Volume.** The slider is in the card below the instrument, next to Sa.', '**आवाज़ का स्तर।** स्लाइडर वाद्य के नीचे वाले कार्ड में, सा (Sa) के बगल में है।')] },
         { h: X('Harmonium and drone', 'हारमोनियम और ड्रोन'), steps: [
           X('**Opens at your Sa.** The keyboard shows five octaves, C2 to C7, and starts with your Sa on the left. The keys are named Sa Re Ga, and the small number next to Sa is its octave. Change Sa under the instrument.', '**आपके सा पर खुलता है।** कीबोर्ड पर पाँच सप्तक हैं, C2 से C7 तक, और बाईं ओर आपका सा रहता है। कुंजियों के नाम सा रे ग हैं, और सा के पास का छोटा अंक उसका सप्तक है। सा बदलना हो तो वाद्य के नीचे बदलें।'),
