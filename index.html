@@ -1002,7 +1002,7 @@ details li b { color: var(--ink); font-weight: 600; }
 
   <div class="pane" id="paneGuide" role="tabpanel" aria-labelledby="tabGuide" hidden>
     <section class="case" aria-label="User guide">
-      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v19</span></div>
+      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v20</span></div>
       <span class="lab" id="gLangLabel">Language</span>
       <div class="seg" role="group" aria-labelledby="gLangLabel">
         <button type="button" id="gEn" aria-pressed="true">English</button>
@@ -5734,10 +5734,12 @@ function wavParts(L, R, sr) {
   function plRelease(v) {
     if (!v || v.rel) return; v.rel = true; var c = PL.ctx; if (!c) return;
     var g = v.out.gain, now = c.currentTime;
+    /* never let go before the note has had a moment to sound. If the engine was still waking up, the clock stood still and a quick tap would start and stop the note at the same instant */
+    var rt = Math.max(now, (v.t0 || 0) + 0.07); v.relAt = rt;
     try {
-      if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(now); else { var cur = g.value; g.cancelScheduledValues(now); g.setValueAtTime(cur, now); }
-      g.setTargetAtTime(0, now, Math.max(0.01, v.r / 4));
-      v.nodes.forEach(function (n) { try { n.stop(now + v.r + 0.15); } catch (e) {} });
+      if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(rt); else { var cur = g.value; g.cancelScheduledValues(rt); g.setValueAtTime(cur, rt); }
+      g.setTargetAtTime(0, rt, Math.max(0.01, v.r / 4));
+      v.nodes.forEach(function (n) { try { n.stop(rt + v.r + 0.15); } catch (e) {} });
     } catch (e) {}
   }
   function plBuild(kind, hz, vel) {
@@ -5788,7 +5790,7 @@ function wavParts(L, R, sr) {
       if (o.dec) { out.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * o.sus), t + o.a + o.dec); flt.frequency.setValueAtTime(o.lp, t); flt.frequency.exponentialRampToValueAtTime(o.fl, t + 0.5); life = o.a + o.dec + 0.1; }
     }
     out.connect(PL.master);
-    var v = { out: out, nodes: nodes, r: o.r || 0.2, rel: false };
+    var v = { out: out, nodes: nodes, r: o.r || 0.2, rel: false, t0: t };
     if (life) nodes.forEach(function (n) { try { n.stop(t + life); } catch (e) {} });
     PL.live.push(v); var actv = PL.live.filter(function (x) { return !x.rel; }); if (actv.length > 14) plRelease(actv[0]);
     nodes[0].onended = function () { try { out.disconnect(); } catch (e) {} var i = PL.live.indexOf(v); if (i >= 0) PL.live.splice(i, 1); };
@@ -6014,7 +6016,8 @@ function wavParts(L, R, sr) {
     plSurface(E.plStr, '.gstr', function (el) { el.classList.add('on'); plPluck(+el.getAttribute('data-s'), 0.9); setTimeout(function () { el.classList.remove('on'); }, 140); }, function () {}, true);
     E.plPick.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) plSetInst(b.getAttribute('data-i')); });
     E.plSnd.addEventListener('change', function () { PL.snd = E.plSnd.value; plSave(); plPianoWarm(); });
-    E.panePlay.addEventListener('pointerdown', function () { if (PL.ctx && PL.ctx.state !== 'running') plEnsure(); }, true);
+    /* some phones only allow the sound engine to start on touch-up or click, so ask on all of them */
+    ['pointerdown', 'pointerup', 'touchend', 'click'].forEach(function (ev) { E.panePlay.addEventListener(ev, function () { if (curTab === 'play' && (!PL.ctx || PL.ctx.state !== 'running')) plEnsure(); }, true); });
     [false, true].forEach(function (h) {
       var wrap = plWrap(h), pos = h ? E.plHPos : E.plKPos, prev = h ? E.plHPrev : E.plKPrev, next = h ? E.plHNext : E.plKNext, modes = h ? E.plHM : E.plKM, tm = 0;
       wrap.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(function () { plInfo(h); plSave(); }, 60); });
