@@ -338,6 +338,9 @@ canvas#pr { height: 250px; }
 .seg button { border: 0; background: transparent; padding: 11px 14px; min-height: 44px; font-size: 14px; font-weight: 500; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-ink); font-weight: 600; }
+.plrec { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px; background: var(--case2); min-width: 0; }
+.plrec .plrv { flex: 1 1 150px; min-height: 40px; }
+#plRecBtn[data-rec="true"] { background: var(--late); color: #fff; }
 .tog { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; font-size: 14px; }
 .sw { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 50px; height: 30px; border-radius: 15px; background: var(--case2); border: 1px solid var(--line); box-shadow: inset 0 2px 4px var(--shadow); cursor: pointer; margin: 0; transition: background 0.15s; }
 .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: var(--case); border: 1px solid var(--line); box-shadow: 0 2px 3px var(--shadow); transition: transform 0.15s; }
@@ -954,6 +957,14 @@ details li b { color: var(--ink); font-weight: 600; }
           <button type="button" data-i="keys" aria-pressed="true">Keyboard</button><button type="button" data-i="harm" aria-pressed="false">Harmonium</button><button type="button" data-i="drums" aria-pressed="false">Drums</button><button type="button" data-i="tabla" aria-pressed="false">Tabla</button><button type="button" data-i="guitar" aria-pressed="false">Guitar</button>
         </div>
 
+        <div class="plrec" id="plRec">
+          <div class="row" style="margin-top:0">
+            <button type="button" class="mini main" id="plRecBtn" data-rec="false">● Record</button>
+            <span class="pill" id="plRecTime" hidden>0:00</span>
+            <label class="tog plrv"><span>My voice</span><input class="sw" id="plRecVoice" type="checkbox" checked></label>
+          </div>
+        </div>
+
         <div id="plKeys">
           <div class="field"><label class="lab" for="plSnd">Sound</label><select class="select" id="plSnd"></select></div>
           <label class="tog" style="margin-top:8px"><span>Hold notes (like a sustain pedal)</span><input class="sw" id="plHold" type="checkbox"></label>
@@ -995,15 +1006,23 @@ details li b { color: var(--ink); font-weight: 600; }
           <div class="field"><label class="lab" for="plSa">Sa (root)</label><select class="select" id="plSa"></select></div>
           <div class="field"><label class="lab" for="plVol">Volume</label><input type="range" id="plVol" min="0" max="100" step="1" value="80"></div>
         </div>
+        <div class="field" id="plRecGainBox"><label class="lab" for="plRecGain">My voice level when recording</label><input type="range" id="plRecGain" min="0" max="100" step="1" value="70"></div>
+        <p class="note" style="margin:0">Record saves what you play and, with My voice on, what you sing. Wear headphones so the instrument does not leak into the microphone.</p>
         <p class="note" id="plLat" style="margin:0"></p>
-        <p class="note" style="margin:0">The sounds are made on your phone and nothing is recorded. The Sa is shared with the Pitch tab. It names the keys, tunes the tabla and sets the harmonium. The delay between a touch and the sound depends on your phone, and wired headphones are usually quicker than Bluetooth.</p>
+        <p class="note" style="margin:0">The sounds are made on your phone. Only recordings you start with Record are stored, on this phone. The Sa is shared with the Pitch tab. It names the keys, tunes the tabla and sets the harmonium. The delay between a touch and the sound depends on your phone, and wired headphones are usually quicker than Bluetooth.</p>
       </div>
+    </section>
+
+    <section class="sheet" id="plTakesBox" aria-label="My play recordings" hidden>
+      <div class="sectionhead"><h2>My play recordings</h2><span class="pill" id="plTakesInfo"></span></div>
+      <ul class="takes" id="plTakes"></ul>
+      <p class="note">Recordings live inside this browser on this device. Save to my phone puts a copy in your Downloads folder. Recordings you have not kept are deleted after 24 hours.</p>
     </section>
   </div>
 
   <div class="pane" id="paneGuide" role="tabpanel" aria-labelledby="tabGuide" hidden>
     <section class="case" aria-label="User guide">
-      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v21</span></div>
+      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v22</span></div>
       <span class="lab" id="gLangLabel">Language</span>
       <div class="seg" role="group" aria-labelledby="gLangLabel">
         <button type="button" id="gEn" aria-pressed="true">English</button>
@@ -2001,9 +2020,11 @@ function buildTeacherReport(hist, o) {
   if (aw.length) L.push('Alankar: ' + aw.length + ' run' + (aw.length === 1 ? '' : 's') + ', ' + wavg(aw, r => r.pct) + '% of notes in tune on average (' + [...new Set(aw.map(r => r.raag))].join(', ') + ').');
   const hw = hist.filter(r => r.kind === 'hold' && inWeek(r));
   if (hw.length) { const v = hw.filter(r => r.vib).length; L.push('Held notes: ' + hw.length + ' attempt' + (hw.length === 1 ? '' : 's') + ', typical spread ±' + avg(hw, r => r.sd) + ' cents' + (v ? '; vibrato heard in ' + v : '') + '.'); }
+  const pw = hist.filter(r => r.kind === 'play' && inWeek(r));
+  if (pw.length) L.push('Playing with my voice: ' + pw.length + ' recording' + (pw.length === 1 ? '' : 's') + ', ' + fmtMin(pw.reduce((x, r) => x + (r.sec || 0), 0)) + ' in all.');
   const wk2 = weakSwaras(hist, now, 14);
   if (wk2.length) L.push('Swaras to work on: ' + wk2.map(w => SARGAM_SHORT[w.off % 12 === 0 ? 0 : w.off % 12] + ' is usually ' + (w.mean > 0 ? 'sharp' : 'flat') + ' by about ' + Math.abs(Math.round(w.mean)) + ' cents').join('; ') + '.');
-  if (L.length <= 4 && !tw.length && !dw.length && !aw.length && !hw.length) L.push('No sessions recorded this week yet.');
+  if (L.length <= 4 && !tw.length && !dw.length && !aw.length && !hw.length && !pw.length) L.push('No sessions recorded this week yet.');
   L.push('');
   L.push('Made with SyncVox. Measured by the phone microphone, so treat it as a guide.');
   return L.join('\n');
@@ -3063,7 +3084,7 @@ function wavParts(L, R, sr) {
   function extFor(m) { return /mp4|aac/.test(m) ? 'm4a' : /ogg/.test(m) ? 'ogg' : /wav/.test(m) ? 'wav' : 'webm'; }
   function takeName(t) {
     var d = new Date(t.createdAt), p = function (n) { return String(n).padStart(2, '0'); };
-    return (t.song ? 'syncvox-song-' : t.kind === 'pitch' ? 'syncvox-pitch-' : 'syncvox-') + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.' + extFor(t.mime || t.blob.type || '');
+    return (t.play ? 'syncvox-play-' : t.song ? 'syncvox-song-' : t.kind === 'pitch' ? 'syncvox-pitch-' : 'syncvox-') + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.' + extFor(t.mime || t.blob.type || '');
   }
   function downloadTake(t) {
     if (!t || !t.blob) return;
@@ -3132,14 +3153,15 @@ function wavParts(L, R, sr) {
 
   /* ---------- saved takes ---------- */
   async function loadTakes() {
-    if (!DB.ok) { E.takesBox.hidden = true; E.pTakesBox.hidden = true; E.sgTakesBox.hidden = true; return; }
+    if (!DB.ok) { E.takesBox.hidden = true; E.pTakesBox.hidden = true; E.sgTakesBox.hidden = true; E.plTakesBox.hidden = true; return; }
     var list = (await idb('takes', 'readonly', function (os) { return os.getAll(); })) || [];
-    E.takes.textContent = ''; E.pTakes.textContent = ''; E.sgTakes.textContent = '';
+    E.takes.textContent = ''; E.pTakes.textContent = ''; E.sgTakes.textContent = ''; E.plTakes.textContent = '';
     P.urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); P.urls = [];
-    var shown = 0, pshown = 0, sshown = 0;
+    var shown = 0, pshown = 0, sshown = 0, plshown = 0;
     list.sort(function (a, b) { return b.createdAt - a.createdAt; });
     list.forEach(function (t) {
       if (t.status !== 'done' || !t.blob) return;
+      if (t.play) { plshown++; E.plTakes.appendChild(playTakeItem(t)); return; }
       if (t.song) { sshown++; E.sgTakes.appendChild(songTakeItem(t)); return; }
       if (t.kind === 'pitch') { pshown++; E.pTakes.appendChild(pitchTakeItem(t)); return; }
       shown++;
@@ -3159,6 +3181,7 @@ function wavParts(L, R, sr) {
     E.takesBox.hidden = !shown;
     E.takesInfo.textContent = shown + (shown === 1 ? ' take' : ' takes');
     E.pTakesBox.hidden = !pshown; E.pTakesInfo.textContent = pshown + (pshown === 1 ? ' recording' : ' recordings');
+    E.plTakesBox.hidden = !plshown; E.plTakesInfo.textContent = plshown + (plshown === 1 ? ' recording' : ' recordings');
     E.sgTakesBox.hidden = !sshown; E.sgTakesInfo.textContent = sshown + (sshown === 1 ? ' recording' : ' recordings');
   }
   async function keepTake(t) {
@@ -3802,8 +3825,14 @@ function wavParts(L, R, sr) {
           X('**Tabla.** Eight strokes: Na, Tin, Tun and Te on the right drum, Ge and Ke on the left, and Dha and Dhin on both together. It is tuned to your Sa.', '**तबला।** आठ बोल: दाएँ पर Na, Tin, Tun और Te, बाएँ पर Ge और Ke, और दोनों साथ में Dha और Dhin। यह आपके सा पर सुर में रहता है।')] },
         { h: X('Guitar', 'गिटार'), steps: [
           X('**Choose a chord.** Twelve chords: C, D, E, F, G, A, Am, Dm, Em, Bm, G7 and C7. The strings show the note each one will play, or muted.', '**कॉर्ड चुनें।** बारह कॉर्ड: C, D, E, F, G, A, Am, Dm, Em, Bm, G7 और C7। हर तार के पास वह सुर दिखता है जो बजेगा, या muted।'),
-          X('**Strum.** Drag a finger across the six strings, or press **Strum ↓** or **Strum ↑**. Tap one string to pluck only that string.', '**स्ट्रम।** छह तारों पर उँगली फेरें, या **Strum ↓** या **Strum ↑** दबाएँ। केवल एक तार बजाने के लिए उसे छुएँ।')] }],
-      tip: X('The sounds are made on your phone and nothing is recorded. The piano and the other instruments are imitations built from tones, so they sound like a good keyboard rather than a recording of the real instrument. Headphones keep the sound out of the microphone if you sing along.', 'आवाज़ें आपके फ़ोन में ही बनती हैं और कुछ रिकॉर्ड नहीं होता। पियानो और बाकी वाद्य स्वरों से बनी नक़ल हैं, इसलिए ये एक अच्छे कीबोर्ड जैसे सुनाई देते हैं, असली वाद्य की रिकॉर्डिंग जैसे नहीं। साथ में गा रहे हों तो हेडफ़ोन लगाएँ ताकि आवाज़ माइक में न जाए।') },
+          X('**Strum.** Drag a finger across the six strings, or press **Strum ↓** or **Strum ↑**. Tap one string to pluck only that string.', '**स्ट्रम।** छह तारों पर उँगली फेरें, या **Strum ↓** या **Strum ↑** दबाएँ। केवल एक तार बजाने के लिए उसे छुएँ।')] },
+        { h: X('Record yourself with an instrument', 'वाद्य के साथ अपनी रिकॉर्डिंग करें'), steps: [
+          X('**Record.** Press **● Record** under the instrument buttons, then play and sing. Press **■ Stop recording** when you finish. It works with every instrument, and you can change instrument while it records.', '**Record।** वाद्य के बटनों के नीचे **● Record** दबाएँ, फिर बजाएँ और गाएँ। पूरा होने पर **■ Stop recording** दबाएँ। यह हर वाद्य के साथ चलता है, और रिकॉर्डिंग के बीच में वाद्य बदल सकते हैं।'),
+          X('**My voice.** The switch next to Record. On, the microphone is recorded together with the instrument. Off, only the instrument is recorded. The first time, the browser asks for the microphone. If you say no, the app records the instrument only. Wear headphones, otherwise the instrument leaks into the microphone and the recording sounds doubled.', '**My voice।** Record के बगल का स्विच। चालू हो तो माइक्रोफ़ोन की आवाज़ वाद्य के साथ रिकॉर्ड होती है। बंद हो तो केवल वाद्य रिकॉर्ड होता है। पहली बार ब्राउज़र माइक्रोफ़ोन की अनुमति माँगता है। मना करने पर ऐप केवल वाद्य रिकॉर्ड करता है। हेडफ़ोन लगाएँ, नहीं तो वाद्य की आवाज़ माइक में चली जाती है और रिकॉर्डिंग दोहरी सुनाई देती है।'),
+          X('**My voice level when recording.** In the card below the instrument, next to Volume. It sets how loud your voice is in the recording and does not change what you hear.', '**My voice level when recording।** वाद्य के नीचे वाले कार्ड में, Volume के पास। यह तय करता है कि रिकॉर्डिंग में आपकी आवाज़ कितनी तेज़ हो; आप जो सुनते हैं उस पर असर नहीं पड़ता।'),
+          X('**My play recordings.** Each recording appears at the bottom of the Play tab. **Play** listens to it, **Save to my phone** puts a copy in Downloads, **Save as WAV** makes a plain WAV file for editing apps (up to 6 minutes), **Keep** stores it for good, and **Delete** removes it. Recordings you do not keep are deleted after 24 hours. Recordings of 10 seconds or more count in Progress.', '**My play recordings।** हर रिकॉर्डिंग Play टैब के नीचे दिखती है। **Play** से सुनें, **Save to my phone** से Downloads में प्रति रखें, **Save as WAV** से एडिटिंग ऐप के लिए साधारण WAV फ़ाइल बनाएँ (6 मिनट तक), **Keep** से उसे हमेशा के लिए रखें, और **Delete** से हटाएँ। जिन्हें आप Keep नहीं करते वे 24 घंटे बाद हट जाती हैं। 10 सेकंड या उससे लंबी रिकॉर्डिंग Progress में गिनी जाती हैं।'),
+          X('**Leaving the tab stops it.** Changing tab or switching to another app stops the recording and saves it. A recording under 3 seconds is not kept, and one stops by itself after 20 minutes.', '**टैब छोड़ने पर रुकती है।** टैब बदलने या दूसरे ऐप में जाने पर रिकॉर्डिंग रुक जाती है और सेव हो जाती है। 3 सेकंड से छोटी रिकॉर्डिंग नहीं रखी जाती, और 20 मिनट बाद वह अपने आप रुक जाती है।')] }],
+      tip: X('The sounds are made on your phone. Only the recordings you start with Record are stored, and they stay on this phone. The piano and the other instruments are imitations built from tones, so they sound like a good keyboard rather than a recording of the real instrument. Headphones keep the sound out of the microphone if you sing along.', 'आवाज़ें आपके फ़ोन में ही बनती हैं। केवल वही रिकॉर्डिंग रखी जाती है जो आप Record से शुरू करते हैं, और वह इसी फ़ोन में रहती है। पियानो और बाकी वाद्य स्वरों से बनी नक़ल हैं, इसलिए ये एक अच्छे कीबोर्ड जैसे सुनाई देते हैं, असली वाद्य की रिकॉर्डिंग जैसे नहीं। साथ में गा रहे हों तो हेडफ़ोन लगाएँ ताकि आवाज़ माइक में न जाए।') },
 
     { id: 'drills', t: X('Drills', 'ड्रिल्स'),
       p: X('Five short exercises, from beginner to pro: The Vowel Anchor, Subdivision Ladder, The Backbeat Flip, The Silent Bar Test, and Syncopated Phrase & Breath. Each has its own tempo and a pass mark.',
@@ -3871,6 +3900,8 @@ function wavParts(L, R, sr) {
           a: X('Raise the phone volume and the Volume slider under the instrument. On an iPhone the silent switch on the side can mute sound from a web app, so switch it off. Then touch a key again.', 'फ़ोन की आवाज़ और वाद्य के नीचे का Volume स्लाइडर बढ़ाएँ। iPhone में बग़ल का साइलेंट स्विच वेब ऐप की आवाज़ बंद कर सकता है, उसे बंद करें। फिर कोई कुंजी दोबारा छुएँ।')},
         { q: X('There is a delay between my touch and the sound.', 'छूने और आवाज़ आने में देरी होती है।'),
           a: X('Under the Volume slider the app tells you how long your phone takes between a touch and the sound. Wired headphones are quicker than Bluetooth ones. Close other apps and try again. The piano prepares its notes in the first few seconds after you open Play, so the very first presses can sound a little plainer.', 'Volume स्लाइडर के नीचे ऐप बताता है कि आपका फ़ोन छूने और आवाज़ आने में कितना समय लेता है। तार वाले हेडफ़ोन ब्लूटूथ से तेज़ होते हैं। दूसरे ऐप बंद करके फिर देखें। Play खोलने के बाद पहले कुछ सेकंड में पियानो अपने सुर तैयार करता है, इसलिए शुरू की कुछ कुंजियाँ थोड़ी सादी सुनाई दे सकती हैं।')},
+        { q: X('My recording from Play sounds doubled, or the voice and the instrument do not line up.', 'Play की मेरी रिकॉर्डिंग दोहरी सुनाई देती है, या आवाज़ और वाद्य मेल नहीं खाते।'),
+          a: X('Wear wired headphones. Without them the microphone picks up the instrument from the speaker. The app delays the instrument by the delay your phone reports, so the two line up, but phones report this only roughly and Bluetooth headphones change it. If the voice is still early or late, try wired headphones.', 'तार वाले हेडफ़ोन लगाएँ। उनके बिना माइक्रोफ़ोन स्पीकर से वाद्य की आवाज़ उठा लेता है। ऐप वाद्य को उतना देर से रिकॉर्ड करता है जितनी देरी आपका फ़ोन बताता है, ताकि दोनों मेल खाएँ, पर फ़ोन यह देरी लगभग ही बताते हैं और ब्लूटूथ हेडफ़ोन इसे बदल देते हैं। फिर भी आवाज़ आगे-पीछे लगे तो तार वाले हेडफ़ोन आज़माएँ।') },
         { q: X('Is there a lyrics screen?', 'क्या गीत के बोल स्क्रीन पर आते हैं?'),
           a: X('Not yet. The screen shows the notes to sing, not the words.', 'अभी नहीं। स्क्रीन पर गाने के सुर आते हैं, शब्द नहीं।') },
         { q: X('The microphone is blocked or nothing is detected.', 'माइक्रोफ़ोन बंद है या कुछ पहचाना नहीं जा रहा।'),
@@ -5683,7 +5714,7 @@ function wavParts(L, R, sr) {
 
   /* ================= PLAY: on-screen instruments. The sounds are made on the phone; nothing is recorded. ================= */
   var PLK = 'syncvox.play.v1';
-  var PL = { ctx: null, master: null, noise: null, noiseCtx: null, vol: 0.8, inst: 'keys', snd: 'piano', kleft: null, hleft: null, kmode: 'play', hmode: 'play', pbuf: {}, pn: [], warmT: 0, latT: 0, hold: false, drone: false, chord: 'C', sus: [], live: [], pluckBuf: {}, dn: null, surf: [], closeT: 0 };
+  var PL = { ctx: null, master: null, noise: null, noiseCtx: null, vol: 0.8, inst: 'keys', snd: 'piano', kleft: null, hleft: null, kmode: 'play', hmode: 'play', pbuf: {}, pn: [], warmT: 0, latT: 0, hold: false, drone: false, chord: 'C', sus: [], live: [], pluckBuf: {}, dn: null, surf: [], closeT: 0, comp: null, rec: null, recBusy: false, openTake: '' };
   var PL_INST = ['keys', 'harm', 'drums', 'tabla', 'guitar'], PL_NAMES = { keys: 'Keyboard', harm: 'Harmonium', drums: 'Drums', tabla: 'Tabla', guitar: 'Guitar' };
   var PL_SND = {
     piano: { name: 'Grand piano', fn: 'piano', lv: 0.24, r: 0.3 },
@@ -5725,7 +5756,7 @@ function wavParts(L, R, sr) {
     if (!PL.ctx || PL.ctx.state === 'closed') {
       try { PL.ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { PL.ctx = new AC(); }
       var comp = PL.ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
-      PL.master = PL.ctx.createGain(); PL.master.gain.value = PL.vol; PL.master.connect(comp); comp.connect(PL.ctx.destination); PL.noise = null; PL.pluckBuf = {}; PL.pbuf = {}; PL.pn = [];
+      PL.master = PL.ctx.createGain(); PL.master.gain.value = PL.vol; PL.master.connect(comp); comp.connect(PL.ctx.destination); PL.comp = comp; PL.noise = null; PL.pluckBuf = {}; PL.pbuf = {}; PL.pn = [];
       /* an inaudible hum keeps the phone's sound hardware awake, so the first note after a pause is not late or clipped */
       try { var ka = PL.ctx.createOscillator(), kg = PL.ctx.createGain(); ka.frequency.value = 40; kg.gain.value = 0.0004; ka.connect(kg); kg.connect(PL.master); ka.start(); } catch (e) {}
     }
@@ -5977,16 +6008,118 @@ function wavParts(L, R, sr) {
   }
   function plFlash(el) { el.classList.add('on'); setTimeout(function () { el.classList.remove('on'); }, 140); }
 
+  /* ---- recording yourself with an instrument ---- */
+  var PL_RECMAX = 20 * 60;
+  function plRecUi() {
+    var on = !!PL.rec;
+    E.plRecBtn.textContent = on ? '■ Stop recording' : '● Record'; E.plRecBtn.dataset.rec = String(on); E.plRecBtn.disabled = !!PL.recBusy;
+    E.plRecTime.hidden = !on; E.plRecVoice.disabled = on;
+    if (on) E.plRecTime.textContent = fmtClock((Date.now() - PL.rec.t0) / 1000);
+  }
+  function plRecTitle(r) { var k = Object.keys(r.insts).map(function (i) { return PL_NAMES[i]; }); return k.length > 1 ? k.join(' + ') : k[0]; }
+  async function plRecStart() {
+    if (PL.rec || PL.recBusy) return;
+    if (!window.MediaRecorder) { E.plMsg.textContent = 'This browser cannot record. Try Chrome.'; return; }
+    if (!DB.ok) { E.plMsg.textContent = 'This browser cannot store recordings here, so recording is switched off.'; return; }
+    PL.recBusy = true; plRecUi(); E.plMsg.textContent = '';
+    var c = plEnsure(), stream = null, note = '';
+    if (c && E.plRecVoice.checked) {
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+      catch (err) { note = micReason(err) + ' Recording the instrument only.'; }
+    }
+    if (!c || curTab !== 'play') { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); PL.recBusy = false; plRecUi(); return; }
+    try {
+      c = plEnsure();
+      var dest = c.createMediaStreamDestination(), mix = c.createGain(), dl = c.createDelay(1), mg = null, src = null;
+      /* the singer sings along with what the phone speaker or headphones play, which is a little late. Delaying the instrument by the same amount lines the two up in the recording */
+      dl.delayTime.value = clamp((c.baseLatency || 0) + (c.outputLatency || 0), 0, 0.6);
+      PL.comp.connect(dl); dl.connect(mix); mix.connect(dest);
+      if (stream) { src = c.createMediaStreamSource(stream); mg = c.createGain(); mg.gain.value = +E.plRecGain.value / 50; src.connect(mg); mg.connect(mix); }
+      var mime = pickMime(), id = 't' + Date.now(), rec = mime ? new MediaRecorder(dest.stream, { mimeType: mime, audioBitsPerSecond: 96000 }) : new MediaRecorder(dest.stream);
+      var r = { rec: rec, id: id, mime: rec.mimeType || mime || 'audio/webm', chunks: [], seq: 0, t0: Date.now(), dest: dest, mix: mix, dl: dl, src: src, mg: mg, stream: stream, voice: !!stream, insts: {}, timer: 0 };
+      r.insts[PL.inst] = 1;
+      rec.ondataavailable = function (e) {
+        if (!e.data || !e.data.size) return;
+        var seq = r.seq++; r.chunks.push(e.data);
+        idb('chunks', 'readwrite', function (os) { return os.put({ takeId: id, seq: seq, blob: e.data }); });
+      };
+      idb('takes', 'readwrite', function (os) { return os.put({ id: id, createdAt: r.t0, kept: false, status: 'recording', play: plRecTitle(r), withVoice: r.voice, mime: r.mime }); });
+      if (stream) { var tr = stream.getAudioTracks()[0]; if (tr) tr.onended = function () { if (PL.rec === r) plRecStop(); }; }
+      rec.start(1000);
+      PL.rec = r; r.timer = setInterval(function () { plRecUi(); if ((Date.now() - r.t0) / 1000 > PL_RECMAX) plRecStop(); }, 500);
+      E.plMsg.textContent = note || (r.voice ? 'Recording your voice and the instrument. Headphones keep the instrument out of the microphone.' : 'Recording the instrument only.');
+    } catch (err) {
+      if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+      E.plMsg.textContent = 'Recording could not start (' + ((err && err.name) || 'error') + ').';
+    }
+    PL.recBusy = false; plRecUi();
+  }
+  function plRecStop() {
+    var r = PL.rec; if (!r) return; PL.rec = null; clearInterval(r.timer);
+    var dur = (Date.now() - r.t0) / 1000;
+    var fin = async function () {
+      if (r.done) return; r.done = true;
+      try { if (r.stream) r.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      try { if (r.src) r.src.disconnect(); if (PL.comp) PL.comp.disconnect(r.dl); r.dl.disconnect(); r.mix.disconnect(); } catch (e) {}
+      var blob = r.chunks.length ? new Blob(r.chunks, { type: r.mime }) : null;
+      if (!blob || dur < 3) {
+        await idb('takes', 'readwrite', function (os) { return os.delete(r.id); });
+        await idb('chunks', 'readwrite', function (os) { return os.delete(chunkRange(r.id)); });
+        E.plMsg.textContent = 'That recording was under 3 seconds, so it was not kept.'; return;
+      }
+      var take = { id: r.id, createdAt: r.t0, kept: false, status: 'done', play: plRecTitle(r), snd: (r.insts.keys && PL_SND[PL.snd]) ? PL_SND[PL.snd].name : '', withVoice: r.voice, mime: r.mime, blob: blob, durationSec: dur, sa: P.sa };
+      await idb('takes', 'readwrite', function (os) { return os.put(take); });
+      await idb('chunks', 'readwrite', function (os) { return os.delete(chunkRange(r.id)); });
+      if (dur >= 10) logHist({ kind: 'play', sec: dur, inst: take.play, voice: r.voice });
+      PL.openTake = r.id; E.plMsg.textContent = 'Saved under My play recordings, below.';
+      loadTakes();
+    };
+    r.rec.onstop = fin;
+    try { r.rec.stop(); } catch (e) { fin(); }
+    plRecUi();
+  }
+  async function plWavSave(t, btn) {
+    var old = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing…';
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext, c = new AC();
+      var buf = await c.decodeAudioData(await t.blob.arrayBuffer()); try { c.close(); } catch (e) {}
+      var L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, n = L.length, li = new Int16Array(n), ri = new Int16Array(n);
+      for (var i = 0; i < n; i++) { var a = L[i], b = R[i]; li[i] = a >= 1 ? 32767 : a <= -1 ? -32768 : Math.round(a * 32767); ri[i] = b >= 1 ? 32767 : b <= -1 ? -32768 : Math.round(b * 32767); }
+      var wb = new Blob(wavParts(li, ri, buf.sampleRate), { type: 'audio/wav' });
+      var a2 = document.createElement('a'); a2.href = URL.createObjectURL(wb); a2.download = takeName(t).replace(/\.[a-z0-9]+$/i, '.wav');
+      document.body.appendChild(a2); a2.click(); setTimeout(function () { URL.revokeObjectURL(a2.href); a2.remove(); }, 4000);
+      btn.textContent = old;
+    } catch (e) { btn.textContent = 'Could not make a WAV'; setTimeout(function () { btn.textContent = old; }, 3000); }
+    btn.disabled = false;
+  }
+  function playTakeItem(t) {
+    var li = el('li');
+    li.appendChild(el('div', 'title', t.play + (t.snd ? ' · ' + t.snd : '')));
+    li.appendChild(el('div', 'meta', new Date(t.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + ' · ' + (t.kept ? 'Kept' : 'Not kept yet') + ' · ' + fmtClock(t.durationSec || 0) + ' · ' + (t.withVoice ? 'with my voice' : 'instrument only')));
+    var holder = el('div'); li.appendChild(holder);
+    var row = el('div', 'row'); row.style.marginTop = '0';
+    var play = el('button', 'mini main', 'Play'); play.type = 'button'; play.addEventListener('click', function () { mountPlayer(holder, t); play.hidden = true; });
+    var dl = el('button', 'mini', 'Save to my phone'); dl.type = 'button'; dl.addEventListener('click', function () { downloadTake(t); });
+    row.appendChild(play); row.appendChild(dl);
+    if ((t.durationSec || 0) <= 360) { var wv = el('button', 'mini', 'Save as WAV'); wv.type = 'button'; wv.addEventListener('click', function () { plWavSave(t, wv); }); row.appendChild(wv); }
+    if (!t.kept) { var kp = el('button', 'mini', 'Keep'); kp.type = 'button'; kp.addEventListener('click', function () { keepTake(t); }); row.appendChild(kp); }
+    var del = el('button', 'mini warn', 'Delete'); del.type = 'button'; del.addEventListener('click', function () { deleteTake(t); }); row.appendChild(del);
+    li.appendChild(row);
+    if (PL && PL.openTake === t.id) { PL.openTake = ''; mountPlayer(holder, t); play.hidden = true; }
+    return li;
+  }
+
   function plStopAll() {
+    plRecStop();
     PL.surf.forEach(function (f) { f(); });
     [].forEach.call(document.querySelectorAll('#panePlay .on'), function (e) { e._v = null; e.classList.remove('on'); });
     plReleaseSus(); PL.live.slice().forEach(plRelease); plDroneStop();
     clearTimeout(PL.closeT); clearTimeout(PL.warmT);
-    PL.closeT = setTimeout(function () { if (PL.ctx && curTab !== 'play') { try { PL.ctx.close(); } catch (e) {} PL.ctx = null; PL.master = null; PL.live = []; PL.noise = null; } }, 1500);
+    PL.closeT = setTimeout(function () { if (PL.ctx && curTab !== 'play' && !PL.rec) { try { PL.ctx.close(); } catch (e) {} PL.ctx = null; PL.master = null; PL.live = []; PL.noise = null; } }, 1500);
   }
   function plSetInst(i) {
     if (PL_INST.indexOf(i) < 0) return; var was = PL.inst; if (was !== i) { PL.surf.forEach(function (f) { f(); }); plReleaseSus(); PL.live.slice().forEach(plRelease); plDroneStop(); }
-    PL.inst = i; plSave();
+    PL.inst = i; plSave(); if (PL.rec) PL.rec.insts[i] = 1;
     E.plKeys.hidden = i !== 'keys'; E.plHarm.hidden = i !== 'harm'; E.plDrums.hidden = i !== 'drums'; E.plTabla.hidden = i !== 'tabla'; E.plGuitar.hidden = i !== 'guitar';
     [].forEach.call(E.plPick.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-i') === i)); });
     E.plPill.textContent = PL_NAMES[i]; if (i === 'harm' && PL.drone) plDroneStart();
@@ -6027,6 +6160,9 @@ function wavParts(L, R, sr) {
       next.addEventListener('click', function () { wrap.scrollBy({ left: 7 * PL_KW, behavior: 'smooth' }); });
       modes.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) plSetMode(h, b.getAttribute('data-m')); });
     });
+    E.plRecBtn.addEventListener('click', function () { if (PL.rec) plRecStop(); else plRecStart(); });
+    E.plRecGain.addEventListener('input', function () { if (PL.rec && PL.rec.mg) PL.rec.mg.gain.value = +E.plRecGain.value / 50; });
+    E.plRecVoice.addEventListener('change', function () { E.plRecGainBox.hidden = !E.plRecVoice.checked; });
     E.plHold.addEventListener('change', function () { PL.hold = E.plHold.checked; if (!PL.hold) plReleaseSus(); plSave(); });
     E.plDrone.addEventListener('change', function () { PL.drone = E.plDrone.checked; if (PL.drone) plDroneStart(); else plDroneStop(); });
     E.plSa.addEventListener('change', function () { setSa(+E.plSa.value); updateScaleNotes(); plRebuild(); PL.hleft = null; plPlace(false); plPlace(true); if (PL.drone && PL.inst === 'harm') plDroneStart(); });
