@@ -563,6 +563,9 @@ details li b { color: var(--ink); font-weight: 600; }
 .gstr::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--w, 2px); transform: translateY(-50%); background: #9A8676; opacity: 0.75; }
 .gstr span { position: relative; background: var(--case2); padding: 0 6px; border-radius: 6px; }
 .gstr.on { background: var(--peach); }
+.gstr.on::before { animation: gvib 0.07s linear infinite alternate; }
+@keyframes gvib { from { transform: translateY(-50%) scaleY(0.5); } to { transform: translateY(-50%) scaleY(1.9); } }
+@media (prefers-reduced-motion: reduce) { .gstr.on::before { animation: none; } }
 .gstr.on span { background: var(--peach); }
 </style>
 
@@ -995,6 +998,7 @@ details li b { color: var(--ink); font-weight: 600; }
           <div class="chordgrid" id="plChords" role="group" aria-label="Chord"></div>
           <div class="gstrs" id="plStr" aria-label="Strings: drag across them to strum"></div>
           <div class="row" style="margin-top:10px"><button type="button" class="mini main" id="plStrumD">Strum ↓</button><button type="button" class="mini main" id="plStrumU">Strum ↑</button></div>
+          <p class="note" style="margin:8px 0 0">Touch a string to pluck it. Keep the finger on it and slide left or right to slide the note, or rock it a little for vibrato. Drag across the strings to strum.</p>
         </div>
         <p class="status" id="plMsg" role="status"></p>
       </div>
@@ -1022,7 +1026,7 @@ details li b { color: var(--ink); font-weight: 600; }
 
   <div class="pane" id="paneGuide" role="tabpanel" aria-labelledby="tabGuide" hidden>
     <section class="case" aria-label="User guide">
-      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v22</span></div>
+      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v23</span></div>
       <span class="lab" id="gLangLabel">Language</span>
       <div class="seg" role="group" aria-labelledby="gLangLabel">
         <button type="button" id="gEn" aria-pressed="true">English</button>
@@ -3825,7 +3829,8 @@ function wavParts(L, R, sr) {
           X('**Tabla.** Eight strokes: Na, Tin, Tun and Te on the right drum, Ge and Ke on the left, and Dha and Dhin on both together. It is tuned to your Sa.', '**तबला।** आठ बोल: दाएँ पर Na, Tin, Tun और Te, बाएँ पर Ge और Ke, और दोनों साथ में Dha और Dhin। यह आपके सा पर सुर में रहता है।')] },
         { h: X('Guitar', 'गिटार'), steps: [
           X('**Choose a chord.** Twelve chords: C, D, E, F, G, A, Am, Dm, Em, Bm, G7 and C7. The strings show the note each one will play, or muted.', '**कॉर्ड चुनें।** बारह कॉर्ड: C, D, E, F, G, A, Am, Dm, Em, Bm, G7 और C7। हर तार के पास वह सुर दिखता है जो बजेगा, या muted।'),
-          X('**Strum.** Drag a finger across the six strings, or press **Strum ↓** or **Strum ↑**. Tap one string to pluck only that string.', '**स्ट्रम।** छह तारों पर उँगली फेरें, या **Strum ↓** या **Strum ↑** दबाएँ। केवल एक तार बजाने के लिए उसे छुएँ।')] },
+          X('**Strum.** Drag a finger across the six strings, or press **Strum ↓** or **Strum ↑**. Tap one string to pluck only that string.', '**स्ट्रम।** छह तारों पर उँगली फेरें, या **Strum ↓** या **Strum ↑** दबाएँ। केवल एक तार बजाने के लिए उसे छुएँ।'),
+          X('**Slide and vibrato.** Touch a string and keep your finger on it. Slide left or right and the note slides with your finger, up to an octave to the right, like a finger sliding along the neck, with a soft rub of the finger. Rock the finger a tiny bit back and forth for vibrato. Lift the finger and the note rings out where it ended. Moving the finger well up or down onto the next string plucks that string, so dragging across the strings still strums.', '**स्लाइड और वाइब्रेटो।** किसी तार को छुएँ और उँगली वहीं रखें। उँगली दाएँ या बाएँ सरकाएँ तो सुर भी उँगली के साथ सरकता है, दाईं ओर एक सप्तक तक, जैसे उँगली गिटार की गर्दन पर फिसलती है, साथ में उँगली की हल्की रगड़ की आवाज़ भी आती है। उँगली को ज़रा-सा आगे-पीछे हिलाएँ तो वाइब्रेटो बनता है। उँगली उठाने पर सुर वहीं से गूँजता रहता है जहाँ वह रुका था। उँगली को साफ़ ऊपर या नीचे अगले तार पर ले जाएँ तो वही तार बजता है, इसलिए तारों पर उँगली फेरने से स्ट्रम अब भी होता है।')] },
         { h: X('Record yourself with an instrument', 'वाद्य के साथ अपनी रिकॉर्डिंग करें'), steps: [
           X('**Record.** Press **● Record** under the instrument buttons, then play and sing. Press **■ Stop recording** when you finish. It works with every instrument, and you can change instrument while it records.', '**Record।** वाद्य के बटनों के नीचे **● Record** दबाएँ, फिर बजाएँ और गाएँ। पूरा होने पर **■ Stop recording** दबाएँ। यह हर वाद्य के साथ चलता है, और रिकॉर्डिंग के बीच में वाद्य बदल सकते हैं।'),
           X('**My voice.** The switch next to Record. On, the microphone is recorded together with the instrument. Off, only the instrument is recorded. The first time, the browser asks for the microphone. If you say no, the app records the instrument only. Wear headphones, otherwise the instrument leaks into the microphone and the recording sounds doubled.', '**My voice।** Record के बगल का स्विच। चालू हो तो माइक्रोफ़ोन की आवाज़ वाद्य के साथ रिकॉर्ड होती है। बंद हो तो केवल वाद्य रिकॉर्ड होता है। पहली बार ब्राउज़र माइक्रोफ़ोन की अनुमति माँगता है। मना करने पर ऐप केवल वाद्य रिकॉर्ड करता है। हेडफ़ोन लगाएँ, नहीं तो वाद्य की आवाज़ माइक में चली जाती है और रिकॉर्डिंग दोहरी सुनाई देती है।'),
@@ -5907,10 +5912,54 @@ function wavParts(L, R, sr) {
     var n = Object.keys(PL.pluckBuf); if (n.length > 40) delete PL.pluckBuf[n[0]];
     PL.pluckBuf[key] = buf; return buf;
   }
-  function plPluck(s, vel, when) {
-    var f = PL_CHORDS[PL.chord][s]; if (f < 0 || !plEnsure()) return false;
+  function plPluckVoice(s, vel, when) {
+    var f = PL_CHORDS[PL.chord][s]; if (f < 0 || !plEnsure()) return null;
     var c = PL.ctx, m = PL_OPEN[s] + f, src = c.createBufferSource(), g = c.createGain();
-    src.buffer = plPluckBuf(hzFromMidi(m, T.a4)); g.gain.value = 0.55 * (vel || 1); src.connect(g); g.connect(PL.master); src.start(when || c.currentTime); return true;
+    src.buffer = plPluckBuf(hzFromMidi(m, T.a4)); g.gain.value = 0.55 * (vel || 1); src.connect(g); g.connect(PL.master); src.start(when || c.currentTime);
+    return { src: src, m: m };
+  }
+  function plPluck(s, vel, when) { return !!plPluckVoice(s, vel, when); }
+  /* Finger on a string. Touching plucks it. Sliding the finger along the string slides the note, like a finger sliding along the neck,
+     and rocking it a little back and forth gives vibrato, because the note follows the finger all the time.
+     Moving the finger well up or down onto another string plucks that string instead, so a drag across the strings still strums. */
+  var PL_PXS = 18;
+  function plGuitarSurface(host) {
+    var act = {};
+    function rowAt(e) { var el = document.elementFromPoint(e.clientX, e.clientY); el = el && el.closest ? el.closest('.gstr') : null; return el && host.contains(el) ? el : null; }
+    function squeakStop(a) { var q = a.sq; a.sq = null; if (!q) return; try { q.g.gain.cancelScheduledValues(0); q.g.gain.setTargetAtTime(0, PL.ctx.currentTime, 0.03); q.ns.stop(PL.ctx.currentTime + 0.3); } catch (e) {} }
+    function begin(a, row, e) {
+      a.row = row; a.x0 = e.clientX; a.lx = e.clientX; a.lt = performance.now(); a.semis = 0; row.classList.add('on');
+      a.v = plPluckVoice(+row.getAttribute('data-s'), 0.9);
+    }
+    function release(a) { squeakStop(a); if (a.row) a.row.classList.remove('on'); a.row = null; a.v = null; plChordUi(); }
+    host.addEventListener('pointerdown', function (e) {
+      var row = rowAt(e); if (!row) return; e.preventDefault();
+      try { host.setPointerCapture(e.pointerId); } catch (x) {}
+      if (act[e.pointerId]) release(act[e.pointerId]);
+      var a = act[e.pointerId] = { row: null, v: null, sq: null }; PL.gact = act; begin(a, row, e);
+    });
+    host.addEventListener('pointermove', function (e) {
+      var a = act[e.pointerId]; if (!a || !a.row) return;
+      var row = rowAt(e);
+      if (row && row !== a.row) {
+        var rr = a.row.getBoundingClientRect(), dy = e.clientY < rr.top ? rr.top - e.clientY : e.clientY > rr.bottom ? e.clientY - rr.bottom : 0;
+        if (dy >= 6) { release(a); begin(a, row, e); return; }
+      }
+      if (!a.v || !PL.ctx) return;
+      var c = PL.ctx, t = c.currentTime, now = performance.now(), semis = clamp((e.clientX - a.x0) / PL_PXS, -3, 12);
+      a.semis = semis; a.v.src.playbackRate.setTargetAtTime(Math.pow(2, semis / 12), t, 0.012);
+      var mm = a.v.m + semis, nn = Math.round(mm); a.row.lastChild.textContent = NOTE_NAMES[((nn % 12) + 12) % 12] + (Math.floor(nn / 12) - 1);
+      /* a soft rub of the finger on the string, louder the faster it moves */
+      var sp = Math.abs(e.clientX - a.lx) / Math.max(4, now - a.lt); a.lx = e.clientX; a.lt = now;
+      if (sp > 0.12) {
+        if (!a.sq) { plNoise(); var ns = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain(); ns.buffer = PL.noise; ns.loop = true; bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1.1; g.gain.value = 0; ns.connect(bp); bp.connect(g); g.connect(PL.master); ns.start(); a.sq = { ns: ns, g: g, bp: bp }; }
+        var q = a.sq; q.g.gain.cancelScheduledValues(t); q.g.gain.setTargetAtTime(Math.min(0.05, sp * 0.045), t, 0.012); q.g.gain.setTargetAtTime(0, t + 0.07, 0.05); q.bp.frequency.setTargetAtTime(1800 + Math.min(2600, sp * 1800), t, 0.02);
+      }
+    });
+    function end(e) { var a = act[e.pointerId]; if (!a) return; delete act[e.pointerId]; release(a); }
+    host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end); host.addEventListener('lostpointercapture', end);
+    host.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    PL.surf.push(function () { Object.keys(act).forEach(function (k) { var a = act[k]; delete act[k]; release(a); }); });
   }
   function plStrum(down) {
     if (!plEnsure()) return; var t = PL.ctx.currentTime, i, n = 0;
@@ -6147,7 +6196,7 @@ function wavParts(L, R, sr) {
     [E.plKbA, E.plHbA].forEach(function (h) { plSurface(h, '.wk,.bk', plKeyDown, plKeyUp, true); });
     plSurface(E.plDrumGrid, '.pad', function (el) { plFlash(el); plDrum(el.getAttribute('data-d')); }, function () {}, false);
     plSurface(E.plTablaGrid, '.pad', function (el) { plFlash(el); plTabla(el.getAttribute('data-d')); }, function () {}, false);
-    plSurface(E.plStr, '.gstr', function (el) { el.classList.add('on'); plPluck(+el.getAttribute('data-s'), 0.9); setTimeout(function () { el.classList.remove('on'); }, 140); }, function () {}, true);
+    plGuitarSurface(E.plStr);
     E.plPick.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) plSetInst(b.getAttribute('data-i')); });
     E.plSnd.addEventListener('change', function () { PL.snd = E.plSnd.value; plSave(); plPianoWarm(); });
     /* some phones only allow the sound engine to start on touch-up or click, so ask on all of them */
