@@ -994,6 +994,7 @@ details li b { color: var(--ink); font-weight: 600; }
           <div class="field"><label class="lab" for="plSa">Sa (root)</label><select class="select" id="plSa"></select></div>
           <div class="field"><label class="lab" for="plVol">Volume</label><input type="range" id="plVol" min="0" max="100" step="1" value="80"></div>
         </div>
+        <p class="note" id="plLat" style="margin:0"></p>
         <p class="note" style="margin:0">The sounds are made on your phone and nothing is recorded. The Sa is shared with the Pitch tab. It names the keys, tunes the tabla and sets the harmonium. The delay between a touch and the sound depends on your phone, and wired headphones are usually quicker than Bluetooth.</p>
       </div>
     </section>
@@ -1001,7 +1002,7 @@ details li b { color: var(--ink); font-weight: 600; }
 
   <div class="pane" id="paneGuide" role="tabpanel" aria-labelledby="tabGuide" hidden>
     <section class="case" aria-label="User guide">
-      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v18</span></div>
+      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v19</span></div>
       <span class="lab" id="gLangLabel">Language</span>
       <div class="seg" role="group" aria-labelledby="gLangLabel">
         <button type="button" id="gEn" aria-pressed="true">English</button>
@@ -3868,7 +3869,7 @@ function wavParts(L, R, sr) {
         { q: X('Play makes no sound.', 'Play में आवाज़ नहीं आ रही।'),
           a: X('Raise the phone volume and the Volume slider under the instrument. On an iPhone the silent switch on the side can mute sound from a web app, so switch it off. Then touch a key again.', 'फ़ोन की आवाज़ और वाद्य के नीचे का Volume स्लाइडर बढ़ाएँ। iPhone में बग़ल का साइलेंट स्विच वेब ऐप की आवाज़ बंद कर सकता है, उसे बंद करें। फिर कोई कुंजी दोबारा छुएँ।')},
         { q: X('There is a delay between my touch and the sound.', 'छूने और आवाज़ आने में देरी होती है।'),
-          a: X('The delay depends on the phone. Wired headphones are quicker than Bluetooth ones. Close other apps and try again.', 'यह देरी फ़ोन पर निर्भर करती है। तार वाले हेडफ़ोन ब्लूटूथ से तेज़ होते हैं। दूसरे ऐप बंद करके फिर देखें।')},
+          a: X('Under the Volume slider the app tells you how long your phone takes between a touch and the sound. Wired headphones are quicker than Bluetooth ones. Close other apps and try again. The piano prepares its notes in the first few seconds after you open Play, so the very first presses can sound a little plainer.', 'Volume स्लाइडर के नीचे ऐप बताता है कि आपका फ़ोन छूने और आवाज़ आने में कितना समय लेता है। तार वाले हेडफ़ोन ब्लूटूथ से तेज़ होते हैं। दूसरे ऐप बंद करके फिर देखें। Play खोलने के बाद पहले कुछ सेकंड में पियानो अपने सुर तैयार करता है, इसलिए शुरू की कुछ कुंजियाँ थोड़ी सादी सुनाई दे सकती हैं।')},
         { q: X('Is there a lyrics screen?', 'क्या गीत के बोल स्क्रीन पर आते हैं?'),
           a: X('Not yet. The screen shows the notes to sing, not the words.', 'अभी नहीं। स्क्रीन पर गाने के सुर आते हैं, शब्द नहीं।') },
         { q: X('The microphone is blocked or nothing is detected.', 'माइक्रोफ़ोन बंद है या कुछ पहचाना नहीं जा रहा।'),
@@ -5681,7 +5682,7 @@ function wavParts(L, R, sr) {
 
   /* ================= PLAY: on-screen instruments. The sounds are made on the phone; nothing is recorded. ================= */
   var PLK = 'syncvox.play.v1';
-  var PL = { ctx: null, master: null, noise: null, noiseCtx: null, vol: 0.8, inst: 'keys', snd: 'piano', kleft: null, hleft: null, kmode: 'play', hmode: 'play', hold: false, drone: false, chord: 'C', sus: [], live: [], pluckBuf: {}, dn: null, surf: [], closeT: 0 };
+  var PL = { ctx: null, master: null, noise: null, noiseCtx: null, vol: 0.8, inst: 'keys', snd: 'piano', kleft: null, hleft: null, kmode: 'play', hmode: 'play', pbuf: {}, pn: [], warmT: 0, latT: 0, hold: false, drone: false, chord: 'C', sus: [], live: [], pluckBuf: {}, dn: null, surf: [], closeT: 0 };
   var PL_INST = ['keys', 'harm', 'drums', 'tabla', 'guitar'], PL_NAMES = { keys: 'Keyboard', harm: 'Harmonium', drums: 'Drums', tabla: 'Tabla', guitar: 'Guitar' };
   var PL_SND = {
     piano: { name: 'Grand piano', fn: 'piano', lv: 0.24, r: 0.3 },
@@ -5723,9 +5724,11 @@ function wavParts(L, R, sr) {
     if (!PL.ctx || PL.ctx.state === 'closed') {
       try { PL.ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { PL.ctx = new AC(); }
       var comp = PL.ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
-      PL.master = PL.ctx.createGain(); PL.master.gain.value = PL.vol; PL.master.connect(comp); comp.connect(PL.ctx.destination); PL.noise = null; PL.pluckBuf = {};
+      PL.master = PL.ctx.createGain(); PL.master.gain.value = PL.vol; PL.master.connect(comp); comp.connect(PL.ctx.destination); PL.noise = null; PL.pluckBuf = {}; PL.pbuf = {}; PL.pn = [];
+      /* an inaudible hum keeps the phone's sound hardware awake, so the first note after a pause is not late or clipped */
+      try { var ka = PL.ctx.createOscillator(), kg = PL.ctx.createGain(); ka.frequency.value = 40; kg.gain.value = 0.0004; ka.connect(kg); kg.connect(PL.master); ka.start(); } catch (e) {}
     }
-    if (PL.ctx.state === 'suspended') { try { PL.ctx.resume(); } catch (e) {} }
+    if (PL.ctx.state !== 'running') { try { var rp = PL.ctx.resume(); if (rp && rp.catch) rp.catch(function () {}); } catch (e) {} }
     return PL.ctx;
   }
   function plRelease(v) {
@@ -5742,23 +5745,23 @@ function wavParts(L, R, sr) {
     var c = PL.ctx, t = c.currentTime, o = PL_SND[kind], out = c.createGain(), nodes = [], flt = null, peak = Math.max(0.001, o.lv * (vel || 1)), life;
     out.gain.setValueAtTime(0.0001, t);
     if (o.fn === 'piano') {
-      /* strings of a piano: partials that are slightly out of tune, high ones fading first, low notes ringing longer */
-      var m = 69 + 12 * Math.log(hz / T.a4) / Math.LN2, dec = clamp(16 - 0.14 * m, 2.6, 12), K = clamp(Math.round(6000 / hz), 4, 10), B = 0.00012 * Math.pow(hz / 261.6, 2), vv = vel || 0.9, k;
-      flt = c.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = clamp(hz * (6 + 14 * vv), 1800, 9500); flt.Q.value = 0.4; flt.connect(out);
-      for (k = 1; k <= K; k++) {
-        var fk = k * hz * Math.sqrt(1 + B * k * k), ak = (1 / Math.pow(k, 0.85)) * Math.abs(Math.sin(Math.PI * k * 0.14)) * Math.pow(vv, 0.3 * (k - 1)) + 0.02, tk = dec / (1 + 0.4 * (k - 1)), copies = k <= 3 ? 2 : 1, q;
-        for (q = 0; q < copies; q++) {
-          var po = c.createOscillator(), pg = c.createGain(); po.frequency.value = fk; if (q) po.detune.value = 1.4 + k * 0.5;
-          pg.gain.setValueAtTime(0.0001, t); pg.gain.linearRampToValueAtTime(ak / copies, t + 0.002); pg.gain.exponentialRampToValueAtTime(ak / copies * 0.5, t + 0.35); pg.gain.exponentialRampToValueAtTime(Math.max(0.00005, ak / copies * 0.0008), t + 0.35 + tk);
+      var m = 69 + 12 * Math.log(hz / T.a4) / Math.LN2, dec = clamp(16 - 0.14 * m, 2.6, 12), vv = vel || 0.9, pb = plPianoGet(hz, false);
+      if (pb) {
+        /* a ready-made note: one source node, so playing fast costs the phone almost nothing */
+        var ps = c.createBufferSource(); ps.buffer = pb; ps.connect(out); out.gain.setValueAtTime(peak, t); ps.start(t); nodes.push(ps);
+      } else {
+        /* first touch of a note that is not ready yet: a lighter live version, and the real one is prepared for next time */
+        var K = clamp(Math.round(4500 / hz), 3, 6), B = 0.00012 * Math.pow(hz / 261.6, 2), k;
+        flt = c.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = clamp(hz * (6 + 14 * vv), 1800, 9500); flt.Q.value = 0.4; flt.connect(out);
+        for (k = 1; k <= K; k++) {
+          var fk = k * hz * Math.sqrt(1 + B * k * k), ak = (1 / Math.pow(k, 0.85)) * Math.abs(Math.sin(Math.PI * k * 0.14)) + 0.02, tk = dec / (1 + 0.4 * (k - 1)), po = c.createOscillator(), pg = c.createGain();
+          po.frequency.value = fk; pg.gain.setValueAtTime(0.0001, t); pg.gain.linearRampToValueAtTime(ak, t + 0.002); pg.gain.exponentialRampToValueAtTime(ak * 0.5, t + 0.35); pg.gain.exponentialRampToValueAtTime(Math.max(0.00005, ak * 0.0008), t + 0.35 + tk);
           po.connect(pg); pg.connect(flt); po.start(t); nodes.push(po);
         }
+        out.gain.linearRampToValueAtTime(peak * 0.45, t + 0.002); life = clamp(dec * 0.5 + 0.4, 2, 6);
+        clearTimeout(PL.warmT); PL.warmT = setTimeout(plPianoWarm, 40);
       }
-      /* the thump of the hammer */
-      if (PL.noise && PL.noiseCtx === c) {
-        var hs = c.createBufferSource(), hf = c.createBiquadFilter(), hg = c.createGain(); hs.buffer = PL.noise; hf.type = 'bandpass'; hf.frequency.value = clamp(hz * 2.5, 300, 2800); hf.Q.value = 0.9;
-        hg.gain.setValueAtTime(0.5 * vv, t); hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); hs.connect(hf); hf.connect(hg); hg.connect(out); hs.start(t, Math.random() * 0.4); hs.stop(t + 0.08);
-      }
-      out.gain.linearRampToValueAtTime(peak, t + 0.002); life = dec + 0.7; o = { r: 0.12 + 0.25 * clamp(1 - m / 90, 0, 1) };
+      o = { r: 0.12 + 0.25 * clamp(1 - m / 90, 0, 1) };
     } else if (o.fn === 'epiano') {
       /* an electric piano: a sine that is bent by a second sine, strongly at first and then less, plus a short bright tine */
       var car2 = c.createOscillator(), mod2 = c.createOscillator(), mg2 = c.createGain(), tn = c.createOscillator(), tg = c.createGain(), tng = c.createGain(), ef = c.createBiquadFilter(), vv2 = vel || 0.9;
@@ -5787,9 +5790,39 @@ function wavParts(L, R, sr) {
     out.connect(PL.master);
     var v = { out: out, nodes: nodes, r: o.r || 0.2, rel: false };
     if (life) nodes.forEach(function (n) { try { n.stop(t + life); } catch (e) {} });
-    PL.live.push(v); if (PL.live.length > 24) plRelease(PL.live[0]);
+    PL.live.push(v); var actv = PL.live.filter(function (x) { return !x.rel; }); if (actv.length > 14) plRelease(actv[0]);
     nodes[0].onended = function () { try { out.disconnect(); } catch (e) {} var i = PL.live.indexOf(v); if (i >= 0) PL.live.splice(i, 1); };
     return v;
+  }
+  /* piano notes are made once, a little ahead of time, and kept; playing one is then a single cheap sound */
+  var PL_PSR = 24000;
+  function plPianoSynth(hz) {
+    var m = 69 + 12 * Math.log(hz / T.a4) / Math.LN2, dec = clamp(16 - 0.14 * m, 2.6, 12), sr = PL_PSR, n = Math.floor(clamp(dec * 0.6 + 0.6, 2.5, 6) * sr), d = new Float32Array(n), B = 0.00012 * Math.pow(hz / 261.6, 2), K = clamp(Math.round(5500 / hz), 1, 8), n1 = Math.floor(0.35 * sr), k, q, i;
+    for (k = 1; k <= K; k++) {
+      var fk = k * hz * Math.sqrt(1 + B * k * k); if (fk > sr * 0.45) break;
+      var ak = (1 / Math.pow(k, 0.85)) * Math.abs(Math.sin(Math.PI * k * 0.14)) + 0.02, tk = dec / (1 + 0.4 * (k - 1)), d1 = Math.pow(0.45, 1 / n1), d2 = Math.pow(0.0008, 1 / (tk * sr)), copies = k <= 2 ? 2 : 1;
+      for (q = 0; q < copies; q++) {
+        var w = 2 * Math.PI * fk / sr * (q ? Math.pow(2, (1.4 + k * 0.5) / 1200) : 1), c2 = 2 * Math.cos(w), y1 = Math.sin(-w), y2 = Math.sin(-2 * w), env = ak / copies, y0;
+        for (i = 0; i < n; i++) { y0 = c2 * y1 - y2; y2 = y1; y1 = y0; d[i] += env * y0; env *= i < n1 ? d1 : d2; }
+      }
+    }
+    var hn = Math.min(n, Math.floor(0.05 * sr)), lpc = clamp(hz * 3 / sr * 6.283, 0.05, 0.9), yy = 0;
+    for (i = 0; i < hn; i++) { yy += lpc * ((Math.random() * 2 - 1) - yy); d[i] += 0.5 * yy * Math.exp(-i / (0.012 * sr)); }
+    var pk = 0; for (i = 0; i < n; i++) { var av = Math.abs(d[i]); if (av > pk) pk = av; }
+    var g = pk > 0 ? 0.9 / pk : 1, fd = Math.floor(0.3 * sr); for (i = 0; i < n; i++) { d[i] *= g * (i > n - fd ? (n - i) / fd : 1); }
+    return d;
+  }
+  function plPianoGet(hz, force) {
+    var c = PL.ctx; if (!c) return null; var key = Math.round(hz * 100), b = PL.pbuf[key]; if (b || !force) return b || null;
+    var d = plPianoSynth(hz); b = c.createBuffer(1, d.length, PL_PSR); b.copyToChannel(d, 0); PL.pbuf[key] = b; PL.pn.push(key);
+    if (PL.pn.length > 64) delete PL.pbuf[PL.pn.shift()]; return b;
+  }
+  function plPianoWarm() {
+    clearTimeout(PL.warmT); if (!PL.ctx || PL.ctx.state === 'closed' || curTab !== 'play' || PL.inst !== 'keys' || PL.snd !== 'piano') return;
+    var mid = (PL.kleft || 60) + 9, best = null, bd = 1e9, m;
+    for (m = 21; m <= 108; m++) { var hz = hzFromMidi(m, T.a4); if (PL.pbuf[Math.round(hz * 100)]) continue; var dd = Math.abs(m - mid); if (dd < bd) { bd = dd; best = hz; } }
+    if (best === null || bd > 30) return;
+    plPianoGet(best, true); PL.warmT = setTimeout(plPianoWarm, 25);
   }
   function plNoise() { var c = PL.ctx; if (!PL.noise || PL.noiseCtx !== c) { var n = c.sampleRate, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; PL.noise = b; PL.noiseCtx = c; } }
   /* one tone, optionally falling or rising in pitch, that fades away */
@@ -5898,7 +5931,7 @@ function wavParts(L, R, sr) {
     for (i = 0; i < ks.length; i++) { if (ks[i].offsetLeft + PL_KW <= hiX + 1) hi = +ks[i].getAttribute('data-midi'); else break; }
     (h ? E.plHInfo : E.plKInfo).textContent = 'Showing ' + plAria(lo) + ' to ' + plAria(hi) + (h ? '. Sa is ' + NOTE_NAMES[P.sa] + '.' : '.');
     (h ? E.plHPos : E.plKPos).value = String(Math.round(w.scrollLeft / max * 1000));
-    if (h) PL.hleft = lo; else PL.kleft = lo; 
+    if (h) PL.hleft = lo; else { PL.kleft = lo; clearTimeout(PL.warmT); PL.warmT = setTimeout(plPianoWarm, 120); }
   }
   function plPlace(h) {
     if (!plWrap(h).offsetParent) return; var mid = h ? PL.hleft : PL.kleft; if (mid == null) mid = h ? 48 + P.sa : 60;
@@ -5909,7 +5942,8 @@ function wavParts(L, R, sr) {
     if (m === 'scroll') PL.surf.forEach(function (f) { f(); });
   }
   function plKeyDown(el) {
-    if (el._v) return; var m = +el.getAttribute('data-midi'); if (!plEnsure()) return;
+    if (el._v) { plRelease(el._v); el._v = null; } var m = +el.getAttribute('data-midi'); if (!plEnsure()) return;
+    if (Date.now() - PL.latT > 2000) { PL.latT = Date.now(); plLatency(); }
     el._v = plBuild(PL.inst === 'harm' ? 'harm' : PL.snd, hzFromMidi(m, T.a4), 0.9); el.classList.add('on');
   }
   function plKeyUp(el) {
@@ -5918,17 +5952,25 @@ function wavParts(L, R, sr) {
   }
   function plReleaseSus() { PL.sus.forEach(plRelease); PL.sus = []; }
   function plSurface(host, sel, down, up, slide) {
-    var act = {};
+    var act = {}, org = {};
     function hit(e) { var el = document.elementFromPoint(e.clientX, e.clientY); el = el && el.closest ? el.closest(sel) : null; return el && host.contains(el) ? el : null; }
-    host.addEventListener('pointerdown', function (e) { if (host.parentNode && host.parentNode.classList.contains('scroll')) return; var el = hit(e); if (!el) return; e.preventDefault(); try { host.setPointerCapture(e.pointerId); } catch (x) {} act[e.pointerId] = el; down(el); });
+    host.addEventListener('pointerdown', function (e) {
+      if (host.parentNode && host.parentNode.classList.contains('scroll')) return; var el = hit(e); if (!el) return; e.preventDefault();
+      try { host.setPointerCapture(e.pointerId); } catch (x) {}
+      if (e.pointerId in act && act[e.pointerId]) up(act[e.pointerId]);
+      act[e.pointerId] = el; org[e.pointerId] = { x: e.clientX, y: e.clientY, moved: false }; down(el);
+    });
     host.addEventListener('pointermove', function (e) {
-      if (!slide || !(e.pointerId in act)) return; var el = hit(e); if (el === act[e.pointerId]) return;
+      if (!slide || !(e.pointerId in act)) return; var o = org[e.pointerId];
+      /* a finger that only wobbles a little must not change the note */
+      if (!o.moved) { if (Math.abs(e.clientX - o.x) + Math.abs(e.clientY - o.y) < 14) return; o.moved = true; }
+      var el = hit(e); if (el === act[e.pointerId]) return;
       if (act[e.pointerId]) up(act[e.pointerId]); act[e.pointerId] = el; if (el) down(el);
     });
-    function end(e) { if (!(e.pointerId in act)) return; var el = act[e.pointerId]; delete act[e.pointerId]; if (el) up(el); }
+    function end(e) { if (!(e.pointerId in act)) return; var el = act[e.pointerId]; delete act[e.pointerId]; delete org[e.pointerId]; if (el) up(el); }
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end); host.addEventListener('lostpointercapture', end);
     host.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    PL.surf.push(function () { Object.keys(act).forEach(function (k) { var el = act[k]; delete act[k]; if (el) up(el); }); });
+    PL.surf.push(function () { Object.keys(act).forEach(function (k) { var el = act[k]; delete act[k]; delete org[k]; if (el) up(el); }); });
   }
   function plFlash(el) { el.classList.add('on'); setTimeout(function () { el.classList.remove('on'); }, 140); }
 
@@ -5936,7 +5978,7 @@ function wavParts(L, R, sr) {
     PL.surf.forEach(function (f) { f(); });
     [].forEach.call(document.querySelectorAll('#panePlay .on'), function (e) { e._v = null; e.classList.remove('on'); });
     plReleaseSus(); PL.live.slice().forEach(plRelease); plDroneStop();
-    clearTimeout(PL.closeT);
+    clearTimeout(PL.closeT); clearTimeout(PL.warmT);
     PL.closeT = setTimeout(function () { if (PL.ctx && curTab !== 'play') { try { PL.ctx.close(); } catch (e) {} PL.ctx = null; PL.master = null; PL.live = []; PL.noise = null; } }, 1500);
   }
   function plSetInst(i) {
@@ -5946,6 +5988,7 @@ function wavParts(L, R, sr) {
     [].forEach.call(E.plPick.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-i') === i)); });
     E.plPill.textContent = PL_NAMES[i]; if (i === 'harm' && PL.drone) plDroneStart();
     if (i === 'keys') plPlace(false); if (i === 'harm') plPlace(true);
+    if (i === 'keys') { clearTimeout(PL.warmT); PL.warmT = setTimeout(plPianoWarm, 60); }
     if (i === 'guitar') plChordUi();
   }
   function plChordUi() {
@@ -5953,7 +5996,11 @@ function wavParts(L, R, sr) {
     var sh = PL_CHORDS[PL.chord];
     [].forEach.call(E.plStr.children, function (r, s) { r.lastChild.textContent = sh[s] < 0 ? 'muted' : NOTE_NAMES[(PL_OPEN[s] + sh[s]) % 12] + (Math.floor((PL_OPEN[s] + sh[s]) / 12) - 1); });
   }
-  function plShow() { E.plSa.value = String(P.sa); E.plVol.value = String(Math.round(PL.vol * 100)); E.plHold.checked = PL.hold; E.plSnd.value = PL.snd; E.plDrone.checked = PL.drone; E.plMsg.textContent = ''; plRebuild(); plSetMode(false, PL.kmode); plSetMode(true, PL.hmode); plSetInst(PL.inst); }
+  function plLatency() {
+    if (!PL.ctx || !E.plLat) return; var ms = Math.round(((PL.ctx.baseLatency || 0) + (PL.ctx.outputLatency || 0)) * 1000);
+    E.plLat.textContent = ms > 0 ? 'This phone takes about ' + ms + ' ms between a touch and the sound. Bluetooth headphones add much more.' : '';
+  }
+  function plShow() { E.plSa.value = String(P.sa); E.plVol.value = String(Math.round(PL.vol * 100)); E.plHold.checked = PL.hold; E.plSnd.value = PL.snd; E.plDrone.checked = PL.drone; E.plMsg.textContent = ''; plEnsure(); plLatency(); plRebuild(); plSetMode(false, PL.kmode); plSetMode(true, PL.hmode); plSetInst(PL.inst); }
   (function plInit() {
     PL_SNDS.forEach(function (g) { var og = document.createElement('optgroup'); og.label = g[0]; g[1].forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = PL_SND[k].name; og.appendChild(o); }); E.plSnd.appendChild(og); });
     NOTE_NAMES.forEach(function (n, i) { var o = document.createElement('option'); o.value = String(i); o.textContent = n; E.plSa.appendChild(o); });
@@ -5966,7 +6013,8 @@ function wavParts(L, R, sr) {
     plSurface(E.plTablaGrid, '.pad', function (el) { plFlash(el); plTabla(el.getAttribute('data-d')); }, function () {}, false);
     plSurface(E.plStr, '.gstr', function (el) { el.classList.add('on'); plPluck(+el.getAttribute('data-s'), 0.9); setTimeout(function () { el.classList.remove('on'); }, 140); }, function () {}, true);
     E.plPick.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) plSetInst(b.getAttribute('data-i')); });
-    E.plSnd.addEventListener('change', function () { PL.snd = E.plSnd.value; plSave(); });
+    E.plSnd.addEventListener('change', function () { PL.snd = E.plSnd.value; plSave(); plPianoWarm(); });
+    E.panePlay.addEventListener('pointerdown', function () { if (PL.ctx && PL.ctx.state !== 'running') plEnsure(); }, true);
     [false, true].forEach(function (h) {
       var wrap = plWrap(h), pos = h ? E.plHPos : E.plKPos, prev = h ? E.plHPrev : E.plKPrev, next = h ? E.plHNext : E.plKNext, modes = h ? E.plHM : E.plKM, tm = 0;
       wrap.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(function () { plInfo(h); plSave(); }, 60); });
@@ -6223,7 +6271,7 @@ function wavParts(L, R, sr) {
   E.ob.addEventListener('keydown', function (e) { if (e.key === 'Escape') obClose(); });
   try { if (!localStorage.getItem('syncvox.onboard.v1')) obOpen(); } catch (e) {}
 
-  window.__bc = { S: S, T: T, P: P, DB: DB, E: E, WL: WL, SG: SG, G: G, sgStereoCheck: sgStereoCheck, karaokeStart: karaokeStart, shiftStart: shiftStart, sgPlayReady: sgPlayReady, PL: PL, plPluck: plPluck, plDrum: plDrum, plTabla: plTabla, plBuild: plBuild, DEV: DEV, CALS: CALS, HIST: function () { return HIST; } }; /* handle for automated checks */
+  window.__bc = { S: S, T: T, P: P, DB: DB, E: E, WL: WL, SG: SG, G: G, sgStereoCheck: sgStereoCheck, karaokeStart: karaokeStart, shiftStart: shiftStart, sgPlayReady: sgPlayReady, PL: PL, plPluck: plPluck, plDrum: plDrum, plTabla: plTabla, plBuild: plBuild, plPianoGet: plPianoGet, plPianoWarm: plPianoWarm, DEV: DEV, CALS: CALS, HIST: function () { return HIST; } }; /* handle for automated checks */
 })();
 </script>
 
