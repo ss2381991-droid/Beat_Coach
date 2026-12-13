@@ -552,9 +552,9 @@ details li b { color: var(--ink); font-weight: 600; }
 .plfs .kctl .tog span { font-size: 12px; }
 .plfs .kbbar { flex: 1 1 260px; }
 .plfs .kbbar .mini { min-height: 38px; }
-.plfs .kbnav { flex: 2 1 260px; }
-.plfs .kbpos { flex: 1 1 100%; font-size: 11px; line-height: 1.2; text-align: left; }
-.plfs .fsx { display: flex !important; flex: 1 1 220px; align-items: center; gap: 10px; }
+.plfs .kbnav { flex: 1 1 100%; order: 4; }
+.plfs .kbpos { flex: 1 1 100%; order: 3; font-size: 11px; line-height: 1.2; text-align: left; }
+.plfs .fsx { display: flex !important; flex: 1 1 100%; order: 2; align-items: center; gap: 10px; }
 .plfs .fsx[hidden] { display: none !important; }
 .fsv { display: flex; align-items: center; gap: 8px; flex: 1; font: 600 12px var(--font-body); }
 .fsv input { flex: 1; min-width: 0; }
@@ -563,6 +563,12 @@ details li b { color: var(--ink); font-weight: 600; }
 .plfs .kb { height: 100%; }
 .plfs.rot .kbwrap.scroll, .plfs.rot .kbwrap.scroll .kb { touch-action: none; }
 body.plfs-on { overflow: hidden; }
+@media (max-height: 340px) {
+  .plfs { gap: 3px; padding-top: 4px; padding-bottom: 4px; }
+  .plfs .kctl { gap: 3px 8px; }
+  .plfs .kbbar .mini, .plfs .kctl .tog, .plfs .kctl .select, .plfs .kbnav .mini, .plfs .fsx .mini { min-height: 32px; padding-top: 2px; padding-bottom: 2px; }
+  .plfs .kbpos { display: none; }
+}
 .kbnav { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .kbnav .mini { min-width: 44px; padding: 6px 0; }
 .kbnav input[type="range"] { flex: 1; min-width: 0; }
@@ -1057,7 +1063,7 @@ body.plfs-on { overflow: hidden; }
 
   <div class="pane" id="paneGuide" role="tabpanel" aria-labelledby="tabGuide" hidden>
     <section class="case" aria-label="User guide">
-      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v26</span></div>
+      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v27</span></div>
       <span class="lab" id="gLangLabel">Language</span>
       <div class="seg" role="group" aria-labelledby="gLangLabel">
         <button type="button" id="gEn" aria-pressed="true">English</button>
