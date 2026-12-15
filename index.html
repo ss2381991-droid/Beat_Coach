@@ -158,6 +158,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   .tab { flex-direction: column; gap: 2px; font-size: 11.5px; min-height: 54px; padding: 0 2px; }
   .tab[aria-selected="true"]::after { top: 5px; right: 5px; width: 6px; height: 6px; }
 }
+/* v28: learn path, phrase check */
+.lrunit { margin: 16px 2px 6px; font: 700 12px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.lrcard { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; align-items: start; padding: 14px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--case); box-shadow: inset 0 1px 0 var(--hl); }
+.lrcard[data-s="next"] { border-color: var(--peach-deep); }
+.lrcard[data-s="done"] .lvl { background: var(--good); color: #fff; }
+.lrcard .lrt { font: 700 16px var(--font-display); margin: 0; }
+.lrcard .lrp { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.lrcard details { grid-column: 2; font-size: 13px; line-height: 1.5; }
+.lrcard summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.lrcard details p { margin: 6px 0; }
+.lrcard .row { grid-column: 2; margin-top: 4px; }
+.toast { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; max-width: min(92vw, 420px); padding: 10px 16px; border-radius: 999px; background: var(--sel-bg); color: var(--sel-ink); font: 600 14px var(--font-body); box-shadow: 0 8px 24px var(--shadow); text-align: center; }
+.toast[hidden] { display: none; }
 /* phase 5: progress */
 .goalrow { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; flex-wrap: wrap; }
 .goalrow b { font: 700 18px var(--font-display); }
@@ -619,6 +632,10 @@ body.plfs-on { overflow: hidden; }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 3h7l3.5 17h-14z"/><path d="M12 17 15.5 6"/><path d="M4 21h16"/></svg>
       Practice
     </button>
+    <button type="button" class="tab" id="tabLearn" role="tab" aria-selected="false" aria-controls="paneLearn" tabindex="-1">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h4v-5h4v-5h4V5h6"/><path d="M18 3l2 2-2 2"/></svg>
+      Learn
+    </button>
     <button type="button" class="tab" id="tabPlay" role="tab" aria-selected="false" aria-controls="panePlay" tabindex="-1">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 6v12M12 6v12M16 6v12"/></svg>
       Play
@@ -1063,7 +1080,7 @@ body.plfs-on { overflow: hidden; }
 
   <div class="pane" id="paneGuide" role="tabpanel" aria-labelledby="tabGuide" hidden>
     <section class="case" aria-label="User guide">
-      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v27</span></div>
+      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v28</span></div>
       <span class="lab" id="gLangLabel">Language</span>
       <div class="seg" role="group" aria-labelledby="gLangLabel">
         <button type="button" id="gEn" aria-pressed="true">English</button>
@@ -1193,6 +1210,7 @@ body.plfs-on { overflow: hidden; }
           <div class="field"><label class="lab" for="thaatSel">Scale</label><select class="select" id="thaatSel"></select></div>
         </div>
         <p class="note" id="scaleNotes" style="margin:-4px 0 0"></p>
+        <p class="note" id="raagInfo" style="margin:4px 0 0" hidden></p>
         <div class="field">
           <span class="lab" id="notLabel">Note names</span>
           <div class="seg" role="group" aria-labelledby="notLabel">
@@ -1274,12 +1292,38 @@ body.plfs-on { overflow: hidden; }
       <div class="row"><button type="button" class="mini main" id="alkBtn">Start alankar</button></div>
     </section>
 
+    <section class="sheet" aria-label="Phrase check">
+      <div class="sectionhead"><h2>Phrase check</h2><span class="pill">order and tune</span></div>
+      <div class="field"><label class="lab" for="phIn">Phrase</label><input class="select" id="phIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ni Re Ga Ma^ Pa"></div>
+      <div class="row"><button type="button" class="mini" id="phAro">Aroha</button><button type="button" class="mini" id="phAva">Avroha</button><button type="button" class="mini" id="phHear">Hear it</button></div>
+      <p class="note" id="phHelp">Write swaras as Sa Re Ga Ma Pa Dha Ni. Add ♭ for komal and ^ for tivra Ma, for example Ni Re Ga Ma^ Pa. Letters work too: S r R g G M m P d D n N, where a small letter is komal and m is tivra Ma. Octaves are ignored.</p>
+      <div class="alkstrip" id="phStrip" aria-hidden="true"></div>
+      <p class="status" id="phStatus" role="status" aria-live="polite">Type or pick a phrase, press Check my phrase, then sing it once at your own pace.</p>
+      <dl class="kpis" id="phOut" hidden></dl>
+      <div class="row"><button type="button" class="mini main" id="phBtn">Check my phrase</button></div>
+    </section>
+
     <section class="sheet" id="pTakesBox" aria-label="My singing recordings" hidden>
       <div class="sectionhead"><h2>My recordings</h2><span class="pill" id="pTakesInfo"></span></div>
       <ul class="takes" id="pTakes"></ul>
       <p class="note">Recordings live inside this browser on this device. Save to my phone puts a copy in your Downloads folder. Recordings you have not kept are deleted after 24 hours.</p>
     </section>
   </div>
+
+  <!-- ===================== LEARN ===================== -->
+  <div class="pane" id="paneLearn" role="tabpanel" aria-labelledby="tabLearn" hidden>
+    <section class="case" aria-label="Your learning path">
+      <div class="sectionhead"><h2 id="lrTitle">Your path</h2><span class="pill" id="lrCount">0 / 15</span></div>
+      <div class="goalrow"><b id="lrNext"></b><div class="meter" aria-hidden="true"><i id="lrBar"></i></div></div>
+      <div class="seg" role="group" aria-label="Language">
+        <button type="button" id="lrEn" aria-pressed="true">English</button>
+        <button type="button" id="lrHi" aria-pressed="false" lang="hi">हिन्दी</button>
+      </div>
+      <p class="note" id="lrNote"></p>
+    </section>
+    <div id="lrList"></div>
+  </div>
+  <div class="toast" id="lrToast" role="status" aria-live="polite" hidden></div>
 
   <!-- ===================== TUNER ===================== -->
   <div class="pane" id="paneTune" role="tabpanel" aria-labelledby="tabTune" hidden>
@@ -1921,16 +1965,124 @@ function taalDef(id) {
   return { id: d.id, name: d.name, hindi: d.hindi, bpb: bpb, groups: d.groups, cin: d.cin, marks: d.marks, matras: matras };
 }
 
-/* More swara sets. Only the notes of each raag are checked, not its phrases or aroha/avroha. */
+/* More swara sets. Each raag has its notes, aroha and avroha, vadi and samvadi, and a time of day.
+   The details were compiled by the app's author from standard references. They have not been checked by a teacher: confirm them before relying on them.
+   Degrees are semitones above Sa: Sa 0, re 1, Re 2, ga 3, Ga 4, Ma 5, Ma♯ 6, Pa 7, dha 8, Dha 9, ni 10, Ni 11; 12 is the upper Sa. */
 const RAAGS = [
   { id: 'bhoopali', name: 'Bhoopali', hindi: 'भूपाली', steps: [0, 2, 4, 7, 9] },
   { id: 'durga', name: 'Durga', hindi: 'दुर्गा', steps: [0, 2, 5, 7, 9] },
   { id: 'hamsadhwani', name: 'Hamsadhwani', hindi: 'हंसध्वनि', steps: [0, 2, 4, 7, 11] },
   { id: 'malkauns', name: 'Malkauns', hindi: 'मालकौंस', steps: [0, 3, 5, 8, 10] },
   { id: 'todi', name: 'Todi', hindi: 'तोड़ी', steps: [0, 1, 3, 6, 7, 8, 11] },
-  { id: 'marwa', name: 'Marwa', hindi: 'मारवा', steps: [0, 1, 4, 6, 9, 11] }
+  { id: 'marwa', name: 'Marwa', hindi: 'मारवा', steps: [0, 1, 4, 6, 9, 11] },
+  { id: 'bihag', name: 'Bihag', hindi: 'बिहाग', steps: [0, 2, 4, 5, 6, 7, 9, 11] },
+  { id: 'desh', name: 'Desh', hindi: 'देस', steps: [0, 2, 4, 5, 7, 9, 10, 11] },
+  { id: 'bhimpalasi', name: 'Bhimpalasi', hindi: 'भीमपलासी', steps: [0, 2, 3, 5, 7, 9, 10] },
+  { id: 'ahirbhairav', name: 'Ahir Bhairav', hindi: 'अहीर भैरव', steps: [0, 1, 4, 5, 7, 9, 10] },
+  { id: 'bairagi', name: 'Bairagi Bhairav', hindi: 'बैरागी भैरव', steps: [0, 1, 5, 7, 10] },
+  { id: 'hindol', name: 'Hindol', hindi: 'हिंडोल', steps: [0, 4, 6, 9, 11] },
+  { id: 'chandrakauns', name: 'Chandrakauns', hindi: 'चंद्रकौंस', steps: [0, 3, 5, 8, 11] },
+  { id: 'gunkali', name: 'Gunkali', hindi: 'गुणकली', steps: [0, 1, 5, 7, 8] },
+  { id: 'bhupaltodi', name: 'Bhupal Todi', hindi: 'भूपाल तोड़ी', steps: [0, 1, 3, 7, 8] },
+  { id: 'shivranjani', name: 'Shivranjani', hindi: 'शिवरंजनी', steps: [0, 2, 3, 7, 9] },
+  { id: 'abhogi', name: 'Abhogi', hindi: 'आभोगी', steps: [0, 2, 3, 5, 9] },
+  { id: 'kirwani', name: 'Kirwani', hindi: 'किरवानी', steps: [0, 2, 3, 5, 7, 8, 11] },
+  { id: 'charukeshi', name: 'Charukeshi', hindi: 'चारुकेशी', steps: [0, 2, 4, 5, 7, 8, 10] }
 ];
 for (const r of RAAGS) THAATS.push({ id: r.id, name: r.name + ' (' + r.hindi + ')', steps: r.steps, raag: true });
+const RAAG_TIMES = {
+  morning: ['Early morning', 'प्रातःकाल'], late_morning: ['Late morning', 'पूर्वाह्न'], afternoon: ['Afternoon', 'दोपहर'],
+  evening: ['Evening', 'सायंकाल'], night: ['Night', 'रात्रि'], late_night: ['Late night', 'देर रात्रि']
+};
+/* aroha / avroha are the usual ascending and descending lines; vadi and samvadi are the main and second notes. Where a field is null, it was left out rather than guessed. */
+const RAAG_INFO = {
+  yaman:       { thaat: 'Kalyan', aroha: [0, 2, 4, 6, 7, 9, 11, 12], avroha: [12, 11, 9, 7, 6, 4, 2, 0], vadi: 4, samvadi: 11, time: 'evening' },
+  bhairav:     { thaat: 'Bhairav', aroha: [0, 1, 4, 5, 7, 8, 11, 12], avroha: [12, 11, 8, 7, 5, 4, 1, 0], vadi: 8, samvadi: 1, time: 'morning' },
+  bhairavi:    { thaat: 'Bhairavi', aroha: [0, 1, 3, 5, 7, 8, 10, 12], avroha: [12, 10, 8, 7, 5, 3, 1, 0], vadi: 5, samvadi: 0, time: 'morning' },
+  kafi:        { thaat: 'Kafi', aroha: [0, 2, 3, 5, 7, 9, 10, 12], avroha: [12, 10, 9, 7, 5, 3, 2, 0], vadi: 7, samvadi: 0, time: 'night' },
+  asavari:     { thaat: 'Asavari', aroha: [0, 2, 5, 7, 8, 12], avroha: [12, 10, 8, 7, 5, 3, 2, 0], vadi: 8, samvadi: 3, time: 'late_morning' },
+  bhoopali:    { thaat: 'Kalyan', aroha: [0, 2, 4, 7, 9, 12], avroha: [12, 9, 7, 4, 2, 0], vadi: 4, samvadi: 9, time: 'evening' },
+  durga:       { thaat: 'Bilawal', aroha: [0, 2, 5, 7, 9, 12], avroha: [12, 9, 7, 5, 2, 0], vadi: 5, samvadi: 0, time: 'night' },
+  hamsadhwani: { thaat: 'Bilawal', aroha: [0, 2, 4, 7, 11, 12], avroha: [12, 11, 7, 4, 2, 0], vadi: null, samvadi: null, time: 'evening' },
+  malkauns:    { thaat: 'Bhairavi', aroha: [0, 3, 5, 8, 10, 12], avroha: [12, 10, 8, 5, 3, 0], vadi: 5, samvadi: 0, time: 'late_night' },
+  todi:        { thaat: 'Todi', aroha: [0, 1, 3, 6, 7, 8, 11, 12], avroha: [12, 11, 8, 7, 6, 3, 1, 0], vadi: 8, samvadi: 3, time: 'late_morning' },
+  marwa:       { thaat: 'Marwa', aroha: [0, 1, 4, 6, 9, 11, 12], avroha: [12, 11, 9, 6, 4, 1, 0], vadi: 1, samvadi: 9, time: 'evening' },
+  bihag:       { thaat: 'Bilawal', aroha: [0, 4, 6, 7, 11, 12], avroha: [12, 11, 9, 7, 6, 7, 4, 5, 4, 2, 0], vadi: 4, samvadi: 11, time: 'night' },
+  desh:        { thaat: 'Khamaj', aroha: [0, 2, 5, 7, 11, 12], avroha: [12, 10, 9, 7, 5, 4, 2, 0], vadi: 2, samvadi: 7, time: 'night' },
+  bhimpalasi:  { thaat: 'Kafi', aroha: [0, 3, 5, 7, 10, 12], avroha: [12, 10, 9, 7, 5, 3, 2, 0], vadi: 5, samvadi: 0, time: 'afternoon' },
+  ahirbhairav: { thaat: 'Bhairav', aroha: [0, 1, 4, 5, 7, 9, 10, 12], avroha: [12, 10, 9, 7, 5, 4, 1, 0], vadi: 5, samvadi: 0, time: 'morning' },
+  bairagi:     { thaat: 'Bhairav', aroha: [0, 1, 5, 7, 10, 12], avroha: [12, 10, 7, 5, 1, 0], vadi: null, samvadi: null, time: 'morning' },
+  hindol:      { thaat: 'Kalyan', aroha: [0, 4, 6, 9, 11, 12], avroha: [12, 11, 9, 6, 4, 0], vadi: 9, samvadi: 4, time: 'morning' },
+  chandrakauns: { thaat: null, aroha: [0, 3, 5, 8, 11, 12], avroha: [12, 11, 8, 5, 3, 0], vadi: 5, samvadi: 0, time: 'late_night' },
+  gunkali:     { thaat: 'Bhairav', aroha: [0, 1, 5, 7, 8, 12], avroha: [12, 8, 7, 5, 1, 0], vadi: null, samvadi: null, time: 'morning' },
+  bhupaltodi:  { thaat: 'Todi', aroha: [0, 1, 3, 7, 8, 12], avroha: [12, 8, 7, 3, 1, 0], vadi: null, samvadi: null, time: 'morning' },
+  shivranjani: { thaat: 'Kafi', aroha: [0, 2, 3, 7, 9, 12], avroha: [12, 9, 7, 3, 2, 0], vadi: null, samvadi: null, time: 'night' },
+  abhogi:      { thaat: 'Kafi', aroha: [0, 2, 3, 5, 9, 12], avroha: [12, 9, 5, 3, 2, 0], vadi: null, samvadi: null, time: 'night' },
+  kirwani:     { thaat: null, aroha: [0, 2, 3, 5, 7, 8, 11, 12], avroha: [12, 11, 8, 7, 5, 3, 2, 0], vadi: null, samvadi: null, time: null },
+  charukeshi:  { thaat: null, aroha: [0, 2, 4, 5, 7, 8, 10, 12], avroha: [12, 10, 8, 7, 5, 4, 2, 0], vadi: null, samvadi: null, time: null }
+};
+/* The details for a scale id, or null for plain scales (thaats that are not also raags, and "all 12"). */
+function raagInfo(id) { return RAAG_INFO[id] || null; }
+/* The raag's own line: aroha, then avroha without repeating the upper Sa. Null when there is no raag line. */
+function raagSeq(id, cap) {
+  const x = RAAG_INFO[id]; if (!x) return null;
+  return x.aroha.concat(x.avroha.slice(1)).slice(0, cap || 64);
+}
+
+/* ---------- phrase check: read a typed phrase, find the swaras that were sung, compare in order ---------- */
+const DEG_FROM_WORD = { sa: 0, re: 2, ga: 4, ma: 5, pa: 7, dha: 9, ni: 11, s: 0, r: 2, g: 4, m: 5, p: 7, d: 9, n: 11, 'सा': 0, 'रे': 2, 'ग': 4, 'म': 5, 'प': 7, 'ध': 9, 'नि': 11 };
+const DEG_FROM_LETTER = { S: 0, r: 1, R: 2, g: 3, G: 4, M: 5, m: 6, P: 7, d: 8, D: 9, n: 10, N: 11 };
+/* Accepts: S r R g G M m P d D n N (small letter = komal, small m = tivra Ma), or Sa Re Ga Ma Pa Dha Ni with ♭ for komal and ♯ or ^ for tivra Ma.
+   Octave marks (' , .) are ignored. Returns { degs, bad } where bad lists the words that were not understood. */
+function parsePhrase(text) {
+  const degs = [], bad = [];
+  String(text || '').split(/[\s,;|\-–—]+/).forEach(w0 => {
+    let w = w0.replace(/[′'’.`]+/g, ''); if (!w) return;
+    let core = w.replace(/^komal/i, '').replace(/^tivra/i, '').replace(/[♭♯^]/g, '');
+    const sharp = /[♯^]/.test(w) || /^tivra/i.test(w), komal = /[♭]/.test(w) || /^komal/i.test(w);
+    if (/^[SrRgGMmPdDnN]$/.test(core) && !komal && !sharp) { degs.push(DEG_FROM_LETTER[core]); return; }
+    const key = core.toLowerCase(), d = DEG_FROM_WORD[key] !== undefined ? DEG_FROM_WORD[key] : DEG_FROM_WORD[core];
+    if (d === undefined) { bad.push(w0); return; }
+    let deg = d;
+    if (komal) { if (d === 2 || d === 4 || d === 9 || d === 11) deg = d - 1; else { bad.push(w0); return; } }
+    else if (sharp) { if (d === 5) deg = 6; else { bad.push(w0); return; } }
+    degs.push(deg);
+  });
+  return { degs: degs, bad: bad };
+}
+/* Turns pitch samples [{t, m}] (midi) into the swaras that were held: runs of steady pitch lasting at least minDur seconds,
+   with repeats of the same swara merged. Octave is ignored. Returns [{ deg, cents, t0, t1 }]. */
+function segmentSwaras(samples, saPc, o) {
+  o = o || {}; const minDur = o.minDur || 0.18, band = o.band || 0.6, gap = o.gap || 0.2, runs = [];
+  let cur = null;
+  const close = () => { if (cur && cur.t1 - cur.t0 >= minDur && cur.ms.length >= 3) runs.push(cur); cur = null; };
+  for (const s of samples) {
+    if (cur && (s.t - cur.t1 > gap || Math.abs(s.m - medianOf(cur.ms)) > band)) close();
+    if (!cur) cur = { t0: s.t, t1: s.t, ms: [s.m] }; else { cur.t1 = s.t; cur.ms.push(s.m); }
+  }
+  close();
+  const out = [];
+  for (const r of runs) {
+    const m = medianOf(r.ms), rel = (((m - saPc) % 12) + 12) % 12, rc = Math.round(rel), deg = rc % 12, cents = (rel - rc) * 100;
+    const last = out[out.length - 1];
+    if (last && last.deg === deg && r.t0 - last.t1 < 0.35) { last.t1 = r.t1; last.n++; last.sum += cents; last.cents = last.sum / last.n; }
+    else out.push({ deg: deg, cents: cents, t0: r.t0, t1: r.t1, n: 1, sum: cents });
+  }
+  return out;
+}
+/* Lines the target up with what was sung (longest common subsequence on swaras). Each target note is ok (right swara, within tol cents), off (right swara, out of tune) or miss. */
+function matchPhrase(target, sung, tol) {
+  tol = tol || 15; const n = target.length, k = sung.length, W = k + 1, dp = new Array((n + 1) * W).fill(0);
+  for (let i = n - 1; i >= 0; i--) for (let j = k - 1; j >= 0; j--)
+    dp[i * W + j] = target[i] === sung[j].deg ? 1 + dp[(i + 1) * W + j + 1] : Math.max(dp[(i + 1) * W + j], dp[i * W + j + 1]);
+  const notes = target.map(d => ({ deg: d, state: 'miss', cents: null })); let i = 0, j = 0, matched = 0;
+  while (i < n && j < k) {
+    if (target[i] === sung[j].deg && dp[i * W + j] === 1 + dp[(i + 1) * W + j + 1]) { notes[i] = { deg: target[i], state: Math.abs(sung[j].cents) <= tol ? 'ok' : 'off', cents: sung[j].cents }; matched++; i++; j++; }
+    else if (dp[(i + 1) * W + j] >= dp[i * W + j + 1]) i++; else j++;
+  }
+  const okN = notes.filter(x => x.state === 'ok').length;
+  return { n: n, matched: matched, okN: okN, extra: k - matched, pct: n ? Math.round(100 * okN / n) : 0, inOrder: matched === n, notes: notes };
+}
 const SARGAM_HI_LONG = ['सा', 'कोमल रे', 'शुद्ध रे', 'कोमल ग', 'शुद्ध ग', 'म', 'तीव्र म', 'प', 'कोमल ध', 'शुद्ध ध', 'कोमल नि', 'शुद्ध नि'];
 const SARGAM_HI_SHORT = ['सा', 'रे♭', 'रे', 'ग♭', 'ग', 'म', 'म♯', 'प', 'ध♭', 'ध', 'नि♭', 'नि'];
 
@@ -1939,7 +2091,8 @@ const ALANKARS = [
   { id: 'plain', name: 'Aroha–Avroha (Sa Re Ga … and back)' },
   { id: 'pairs', name: 'Pairs (Sa Re, Re Ga, Ga Ma …)' },
   { id: 'triples', name: 'Threes (Sa Re Ga, Re Ga Ma …)' },
-  { id: 'skip', name: 'Skips (Sa Ga Re Ma, Re Ma Ga Pa …)' }
+  { id: 'skip', name: 'Skips (Sa Ga Re Ma, Re Ma Ga Pa …)' },
+  { id: 'raag', name: 'This raag: its own aroha and avroha' }
 ];
 function alankarSeq(id, steps, cap) {
   const L = steps.concat([12]), n = L.length, out = [];
@@ -2382,6 +2535,104 @@ function wavParts(L, R, sr) {
   h.setUint32(24, sr, true); h.setUint32(28, sr * 4, true); h.setUint16(32, 4, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, bytes, true);
   for (i0 = 0; i0 < n; i0 += CH) { var e = Math.min(n, i0 + CH), c = new Int16Array((e - i0) * 2); for (i = i0, o = 0; i < e; i++) { c[o++] = L[i]; c[o++] = R[i]; } parts.push(c.buffer); }
   return parts;
+}
+
+/* ---------- guided path: units and lessons, each finished by a real result from practice ---------- */
+const LX = (en, hi) => ({ en: en, hi: hi });
+const LESSON_UNITS = [
+  { id: 1, title: LX('Find your voice', 'अपनी आवाज़ पहचानें') },
+  { id: 2, title: LX('Keep time', 'ताल में रहना') },
+  { id: 3, title: LX('Scales and alankars', 'सरगम और अलंकार') },
+  { id: 4, title: LX('Raag', 'राग') },
+  { id: 5, title: LX('Harder timing', 'कठिन ताल अभ्यास') },
+  { id: 6, title: LX('Together', 'साथ में') }
+];
+/* go: where the Go button takes you. test(record) is true when one practice record finishes the lesson. drill: a drill id whose "passed" flag also counts. */
+const LESSONS = [
+  { id: 'sa', unit: 1, go: { tab: 'pitch' }, test: r => r.kind === 'sa',
+    title: LX('Find your Sa', 'अपना सा खोजें'),
+    why: LX('Sa is the home note every other swara is measured from. Choose the one that sits comfortably in your voice.', 'सा वह मूल स्वर है जिससे बाकी सारे स्वर नापे जाते हैं। वही सा चुनें जो आपकी आवाज़ में आराम से लगे।'),
+    how: LX('Open Pitch, press Start singing, then Detect Sa. Sing and hold your most comfortable note for three seconds.', 'Pitch खोलें, Start singing दबाएँ, फिर Detect Sa। अपना सबसे आरामदायक स्वर तीन सेकंड तक लगाए रखें।'),
+    pass: LX('The app hears a steady note and sets your Sa.', 'ऐप एक स्थिर स्वर सुनकर आपका सा तय कर दे।') },
+  { id: 'hold', unit: 1, go: { tab: 'pitch' }, test: r => r.kind === 'hold' && r.sd <= 15,
+    title: LX('Hold one steady note', 'एक स्वर स्थिर रखें'),
+    why: LX('A steady note is the base of everything else. Wobble usually means unsteady breath.', 'स्थिर स्वर हर चीज़ की नींव है। हिलना अक्सर साँस के असंतुलन से होता है।'),
+    how: LX('Press Hold the Sur and sing one note for four beats. Breathe low and keep the air even.', 'Hold the Sur दबाएँ और चार मात्रा तक एक स्वर लगाएँ। गहरी साँस लें और हवा बराबर रखें।'),
+    pass: LX('Spread of ±15 cents or less.', '±15 सेंट या उससे कम का फैलाव।') },
+  { id: 'anchor', unit: 2, go: { tab: 'drills' }, drill: 'anchor', test: r => r.kind === 'drill' && r.pass && r.name === 'The Vowel Anchor',
+    title: LX('Land on the beat', 'मात्रा पर पहुँचें'),
+    why: LX('Your voice has to arrive with the beat, not a little before or after it.', 'आपकी आवाज़ मात्रा के साथ पहुँचनी चाहिए, उससे ज़रा पहले या बाद में नहीं।'),
+    how: LX('Open Drills and start level 1, The Vowel Anchor. Wear headphones.', 'Drills खोलें और स्तर 1, The Vowel Anchor शुरू करें। हेडफ़ोन पहनें।'),
+    pass: LX('Pass the drill.', 'ड्रिल पास करें।') },
+  { id: 'ladder', unit: 2, go: { tab: 'drills' }, drill: 'ladder', test: r => r.kind === 'drill' && r.pass && r.name === 'Subdivision Ladder',
+    title: LX('Divide the beat', 'मात्रा को बराबर बाँटें'),
+    why: LX('Singing two or three notes inside one beat evenly is the start of layakari.', 'एक मात्रा में दो या तीन स्वर बराबर गाना लयकारी की शुरुआत है।'),
+    how: LX('Start level 2, Subdivision Ladder.', 'स्तर 2, Subdivision Ladder शुरू करें।'),
+    pass: LX('Pass the drill.', 'ड्रिल पास करें।') },
+  { id: 'take', unit: 2, go: { tab: 'beat' }, test: r => r.kind === 'timing' && r.on >= 70 && r.n >= 8,
+    title: LX('A clean timing take', 'साफ़ टाइमिंग टेक'),
+    why: LX('Now sing a real line against the click and see how much of it lands on the beat.', 'अब क्लिक के साथ कोई असली पंक्ति गाएँ और देखें कि कितनी मात्रा पर बैठती है।'),
+    how: LX('On Practice, press Start and sing or clap for at least a minute, then stop.', 'Practice में Start दबाएँ, कम से कम एक मिनट गाएँ या ताली बजाएँ, फिर रोकें।'),
+    pass: LX('70% or more of at least 8 notes on the beat.', 'कम से कम 8 स्वरों में से 70% या अधिक मात्रा पर।') },
+  { id: 'scale', unit: 3, go: { tab: 'pitch', thaat: 'bilawal', alk: 'plain' }, test: r => r.kind === 'alankar' && (r.pat || 'plain') === 'plain' && r.raag === 'Bilawal' && r.pct >= 70,
+    title: LX('Sing the scale in tune', 'सरगम सुर में गाएँ'),
+    why: LX('Sa Re Ga Ma Pa Dha Ni Sa′ and back, one note per beat, with the drone for company.', 'सा रे ग म प ध नि सां और वापस, हर मात्रा पर एक स्वर, तानपुरे के साथ।'),
+    how: LX('Pitch, scale Bilawal, pattern Aroha–Avroha. Press Start alankar.', 'Pitch, स्केल Bilawal, पैटर्न Aroha–Avroha। Start alankar दबाएँ।'),
+    pass: LX('70% or more of the notes in tune.', '70% या अधिक स्वर सुर में।') },
+  { id: 'pairs', unit: 3, go: { tab: 'pitch', thaat: 'bilawal', alk: 'pairs' }, test: r => r.kind === 'alankar' && r.pat === 'pairs' && r.pct >= 70,
+    title: LX('Alankar in pairs', 'जोड़ियों में अलंकार'),
+    why: LX('Pairs train the jump from one swara to the next.', 'जोड़ियाँ एक स्वर से अगले स्वर पर जाना सिखाती हैं।'),
+    how: LX('Pattern Pairs, any scale you like. Press Start alankar.', 'पैटर्न Pairs चुनें, कोई भी स्केल। Start alankar दबाएँ।'),
+    pass: LX('70% or more in tune.', '70% या अधिक सुर में।') },
+  { id: 'triples', unit: 3, go: { tab: 'pitch', thaat: 'bhoopali', alk: 'triples' }, test: r => r.kind === 'alankar' && r.pat === 'triples' && r.raag === 'Bhoopali' && r.pct >= 70,
+    title: LX('Threes in Bhoopali', 'भूपाली में तीन-तीन'),
+    why: LX('Bhoopali has five notes and no half steps, so each one has to be exact.', 'भूपाली में पाँच स्वर हैं और कोई कोमल स्वर नहीं, इसलिए हर स्वर सटीक होना चाहिए।'),
+    how: LX('Scale Bhoopali, pattern Threes.', 'स्केल Bhoopali, पैटर्न Threes।'),
+    pass: LX('70% or more in tune.', '70% या अधिक सुर में।') },
+  { id: 'raag1', unit: 4, go: { tab: 'pitch', thaat: 'bhoopali', alk: 'raag' }, test: r => r.kind === 'alankar' && r.pat === 'raag' && r.raag === 'Bhoopali' && r.pct >= 75,
+    title: LX('Bhoopali: aroha and avroha', 'भूपाली: आरोह और अवरोह'),
+    why: LX('Sing the raag’s own line, up and down, as written for the raag.', 'राग की अपनी चाल गाएँ, ऊपर और नीचे।'),
+    how: LX('Scale Bhoopali, pattern “This raag”.', 'स्केल Bhoopali, पैटर्न “This raag”।'),
+    pass: LX('75% or more in tune.', '75% या अधिक सुर में।') },
+  { id: 'raag2', unit: 4, go: { tab: 'pitch', thaat: 'yaman', alk: 'raag' }, test: r => r.kind === 'alankar' && r.pat === 'raag' && r.raag === 'Yaman' && r.pct >= 75,
+    title: LX('Yaman: aroha and avroha', 'यमन: आरोह और अवरोह'),
+    why: LX('Yaman has the sharp Ma. Land it cleanly, a little above the natural Ma.', 'यमन में तीव्र म लगता है। उसे साफ़ लगाएँ, शुद्ध म से थोड़ा ऊपर।'),
+    how: LX('Scale Yaman, pattern “This raag”.', 'स्केल Yaman, पैटर्न “This raag”।'),
+    pass: LX('75% or more in tune.', '75% या अधिक सुर में।') },
+  { id: 'phrase', unit: 4, go: { tab: 'pitch', thaat: 'yaman', phrase: 'Ni Re Ga Ma^ Pa' }, test: r => r.kind === 'phrase' && r.ord === true && r.pct >= 80 && r.n >= 4,
+    title: LX('Sing a phrase', 'एक स्वर-समूह गाएँ'),
+    why: LX('A phrase is notes in the right order. The phrase check listens for the order, not just the notes.', 'स्वर-समूह यानी सही क्रम में स्वर। Phrase check क्रम सुनता है, सिर्फ़ स्वर नहीं।'),
+    how: LX('Use the phrase shown, or type your own from your teacher, then press Check my phrase.', 'दिया गया समूह लें या अपने गुरु का बताया हुआ लिखें, फिर Check my phrase दबाएँ।'),
+    pass: LX('A phrase of at least 4 swaras, every swara in the right order and 80% or more in tune.', 'कम से कम 4 स्वरों का समूह, हर स्वर सही क्रम में और 80% या अधिक सुर में।') },
+  { id: 'backbeat', unit: 5, go: { tab: 'drills' }, drill: 'backbeat', test: r => r.kind === 'drill' && r.pass && r.name === 'The Backbeat Flip',
+    title: LX('The backbeat', 'बैकबीट'),
+    why: LX('Sing the “and” between the snares: off the beat, but exactly placed.', 'दो स्नेयर के बीच का “और” गाएँ: मात्रा से हटकर, पर सटीक जगह पर।'),
+    how: LX('Start level 3, The Backbeat Flip.', 'स्तर 3, The Backbeat Flip शुरू करें।'),
+    pass: LX('Pass the drill.', 'ड्रिल पास करें।') },
+  { id: 'silent', unit: 5, go: { tab: 'drills' }, drill: 'silent', test: r => r.kind === 'drill' && r.pass && r.name === 'The Silent Bar Test',
+    title: LX('Keep the beat when it goes silent', 'क्लिक बंद होने पर भी ताल रखें'),
+    why: LX('A real performer carries the tempo inside, with no click to lean on.', 'असली कलाकार ताल अपने भीतर रखता है, किसी क्लिक के सहारे नहीं।'),
+    how: LX('Start level 4, The Silent Bar Test.', 'स्तर 4, The Silent Bar Test शुरू करें।'),
+    pass: LX('Pass the drill.', 'ड्रिल पास करें।') },
+  { id: 'breath', unit: 5, go: { tab: 'drills' }, drill: 'phrase', test: r => r.kind === 'drill' && r.pass && r.name === 'Syncopated Phrase & Breath',
+    title: LX('Phrase and breath', 'स्वर-समूह और साँस'),
+    why: LX('Breathe on a rest and come back in on time.', 'विराम पर साँस लें और ठीक समय पर लौटें।'),
+    how: LX('Start level 5, Syncopated Phrase & Breath.', 'स्तर 5, Syncopated Phrase & Breath शुरू करें।'),
+    pass: LX('Pass the drill.', 'ड्रिल पास करें।') },
+  { id: 'play', unit: 6, go: { tab: 'play' }, test: r => r.kind === 'play',
+    title: LX('Sing along with an instrument', 'वाद्य के साथ गाएँ'),
+    why: LX('Play a drone or a tune and sing with it. This is how you hear whether you are in tune with it.', 'तानपुरा या कोई धुन बजाएँ और उसके साथ गाएँ। इसी से पता चलता है कि आप उसके साथ सुर में हैं या नहीं।'),
+    how: LX('Open Play, choose an instrument, press Record my voice too and play and sing for at least ten seconds.', 'Play खोलें, कोई वाद्य चुनें, Record my voice too दबाएँ और कम से कम दस सेकंड बजाएँ और गाएँ।'),
+    pass: LX('Save a recording of at least ten seconds.', 'कम से कम दस सेकंड की रिकॉर्डिंग सेव करें।') }
+];
+/* Which lessons are finished. hist: history records. prog: drill progress ({id: {passed}}). done: lessons already marked finished (id -> time). */
+function lessonStatus(hist, prog, done) {
+  return LESSONS.map(l => {
+    const t = done && done[l.id] ? done[l.id] : 0;
+    const byHist = (hist || []).some(r => { try { return l.test(r); } catch (e) { return false; } });
+    const byDrill = !!(l.drill && prog && prog[l.drill] && prog[l.drill].passed);
+    return { id: l.id, done: !!t || byHist || byDrill };
+  });
 }
 
 /* CORE-END */
@@ -3486,6 +3737,7 @@ function wavParts(L, R, sr) {
     rec.t = Date.now(); rec.sec = Math.max(0, Math.round(rec.sec || 0));
     HIST = pushHistory(HIST, rec, 500);
     try { localStorage.setItem('syncvox.history.v1', JSON.stringify(HIST)); } catch (e) {}
+    learnCheck(rec);
     if (typeof onHistChange === 'function') onHistChange();
   }
 
@@ -3508,13 +3760,13 @@ function wavParts(L, R, sr) {
   };
   var GF = {};
   GF.map = function (l) {
-    var names = ['Practice', 'Play', 'Drills', 'Progress', 'Tuner', 'Settings', 'Guide'], o = gs.R(8, 28, 304, 46, 'b', 12);
+    var names = ['Practice', 'Learn', 'Play', 'Drills', 'Progress', 'Tuner', 'Settings', 'Guide'], o = gs.R(8, 28, 304, 46, 'b', 12);
     names.forEach(function (n, i) {
-      var cx = 8 + 43.43 * (i + 0.5);
-      if (i === 0) o += gs.R(8 + 43.43 * i + 3, 31, 37.4, 40, 'bp', 9);
+      var cx = 8 + 38 * (i + 0.5);
+      if (i === 0) o += gs.R(8 + 38 * i + 3, 31, 32, 40, 'bp', 9);
       o += gs.O(cx, 45, 5, 'ic') + gs.T(cx, 63, n, 'ts', 'middle') + gs.M(i + 1, cx, 13);
     });
-    o += gs.seg(24, 88, 240, ['Timing', 'Pitch'], 0) + gs.N(8, 100, 270);
+    o += gs.seg(24, 88, 240, ['Timing', 'Pitch'], 0) + gs.N(9, 100, 270);
     o += gs.R(24, 124, 240, 10, 'ph', 5) + gs.R(24, 142, 180, 10, 'ph', 5) + gs.R(24, 160, 210, 10, 'ph', 5);
     return gs.fig(182, o, l);
   };
@@ -3691,8 +3943,9 @@ function wavParts(L, R, sr) {
       note: X('The buttons in the app are in English, so this guide keeps their names in English and explains them in your language.',
               'ऐप के बटन अंग्रेज़ी में हैं, इसलिए इस गाइड में उनके नाम अंग्रेज़ी में ही रखे गए हैं और समझाया आपकी भाषा में गया है।'),
       blocks: [
-        { h: X('The seven tabs', 'सात टैब'), fig: 'map', steps: [
+        { h: X('The eight tabs', 'आठ टैब'), fig: 'map', steps: [
           X('**Practice**: sing with a click or tabla and get live timing or pitch feedback.', '**Practice**: क्लिक या तबले के साथ गाएँ और टाइमिंग या पिच का लाइव फ़ीडबैक पाएँ।'),
+          X('**Learn**: a path of 15 lessons that tick themselves off as you practise.', '**Learn**: 15 पाठों का रास्ता, जो आपके अभ्यास के साथ अपने आप पूरे होते जाते हैं।'),
           X('**Play**: on-screen keyboard, harmonium, drums, tabla and guitar.', '**Play**: स्क्रीन पर कीबोर्ड, हारमोनियम, ड्रम, तबला और गिटार।'),
           X('**Drills**: five short exercises that get harder step by step.', '**Drills**: पाँच छोटे अभ्यास जो धीरे-धीरे कठिन होते जाते हैं।'),
           X('**Progress**: your weekly minutes, streak, trends and the report for your teacher.', '**Progress**: आपके साप्ताहिक मिनट, लगातार दिन (streak), प्रगति के ग्राफ़ और गुरु के लिए रिपोर्ट।'),
@@ -3798,6 +4051,30 @@ function wavParts(L, R, sr) {
         X('**Result.** How many notes were in tune, your average miss, and the swara that was furthest off, with how many cents and which way.', '**परिणाम.** कितने सुर सही रहे, आपकी औसत चूक, और कौन-सा स्वर सबसे ज़्यादा भटका, कितने सेंट और किस दिशा में।'),
         X('**Start alankar.** A count-in of four beeps, then sing along the strip. Press Cancel to stop early.', '**Start alankar.** चार बीप की गिनती, फिर पट्टी के साथ गाएँ। जल्दी रुकना हो तो Cancel दबाएँ।')] }] },
 
+    { id: 'learn', t: X('Learn: your path', 'सीखें: आपका रास्ता'),
+      p: X('The Learn tab is a step-by-step path of 15 lessons in six units, from finding your Sa to singing along with an instrument. There is no finished button: a lesson completes by itself when you reach its target in practice. You can do them in any order, and the next one is highlighted.',
+           'Learn टैब 15 पाठों का क्रमवार रास्ता है, छह भागों में, अपना सा खोजने से लेकर वाद्य के साथ गाने तक। पाठ पूरा करने के लिए कोई बटन नहीं है: अभ्यास में लक्ष्य पूरा होते ही पाठ अपने आप पूरा हो जाता है। आप किसी भी क्रम में कर सकते हैं, और अगला पाठ चिह्नित दिखता है।'),
+      blocks: [
+        { h: X('Using the path', 'रास्ते का उपयोग'), steps: [
+          X('**Go.** Opens the right screen with the right scale and pattern already chosen. You still press Start yourself.', '**Go.** सही स्क्रीन खोलता है, सही स्केल और पैटर्न पहले से चुने हुए। शुरू आपको खुद करना है।'),
+          X('**Why and how.** Open it for a short reason and the steps.', '**क्यों और कैसे।** छोटा कारण और तरीका देखने के लिए खोलें।'),
+          X('**To pass.** The target under each title, for example 70% of notes in tune.', '**पास होने के लिए।** हर शीर्षक के नीचे लक्ष्य, जैसे 70% स्वर सुर में।'),
+          X('**Drills you already passed count.** If you passed a drill before, its lesson is already marked done.', '**पहले पास किए ड्रिल गिने जाते हैं।** अगर आपने पहले कोई ड्रिल पास किया है तो उसका पाठ पहले से पूरा दिखेगा।'),
+          X('**Language.** The path has its own English and हिन्दी buttons. They also change the Guide.', '**भाषा।** रास्ते में अपने English और हिन्दी बटन हैं। ये गाइड की भाषा भी बदलते हैं।')] }],
+      tip: X('The lessons use the same practice you already have, so your results also appear in Progress and in the teacher report.', 'पाठ वही अभ्यास इस्तेमाल करते हैं जो आपके पास पहले से है, इसलिए आपके नतीजे Progress और गुरु की रिपोर्ट में भी दिखते हैं।') },
+    { id: 'raag', t: X('Raags and Phrase check', 'राग और Phrase check'),
+      p: X('Twenty-four raags show their details when you pick them in the Pitch tab: aroha, avroha, vadi, samvadi, thaat and time of day. The details were compiled by the author of this app from standard references and have not been checked by a teacher, so confirm them with yours.',
+           'Pitch टैब में चौबीस राग चुनने पर अपनी जानकारी दिखाते हैं: आरोह, अवरोह, वादी, संवादी, थाट और समय। यह जानकारी इस ऐप के लेखक ने मानक स्रोतों से इकट्ठा की है और किसी गुरु से जाँची नहीं गई है, इसलिए अपने गुरु से पक्का कर लें।'),
+      blocks: [
+        { h: X('Raag practice', 'राग का अभ्यास'), steps: [
+          X('**Live pitch** checks that each note you sing belongs to the raag. It does not check the order of the notes.', '**लाइव पिच** जाँचती है कि आपका हर स्वर राग का है। यह स्वरों का क्रम नहीं जाँचती।'),
+          X('**This raag (alankar).** In Alankar practice choose the pattern **This raag: its own aroha and avroha**. It follows the raag’s own line, including a zig-zag line such as Bihag’s way down.', '**This raag (अलंकार)।** Alankar practice में पैटर्न **This raag** चुनें। यह राग की अपनी चाल पर चलता है, जैसे बिहाग की उतरती टेढ़ी चाल।')] },
+        { h: X('Phrase check', 'Phrase check'), steps: [
+          X('**Write a phrase.** Type swaras such as Ni Re Ga Ma^ Pa. Add ♭ for komal and ^ for tivra Ma. Letters work too: S r R g G M m P d D n N, where a small letter is komal and m is tivra Ma. Octaves are ignored.', '**समूह लिखें।** स्वर लिखें, जैसे Ni Re Ga Ma^ Pa। कोमल के लिए ♭ और तीव्र म के लिए ^ लगाएँ। अक्षर भी चलते हैं: S r R g G M m P d D n N, जहाँ छोटा अक्षर कोमल है और m तीव्र म है। सप्तक नहीं देखा जाता।'),
+          X('**Aroha, Avroha, Hear it.** Aroha and Avroha fill in the chosen raag’s line. Hear it plays the phrase so you can listen first.', '**Aroha, Avroha, Hear it।** Aroha और Avroha चुने हुए राग की चाल भर देते हैं। Hear it समूह बजाता है ताकि आप पहले सुन सकें।'),
+          X('**Check my phrase.** Press it and sing the phrase once, at your own pace. The app listens for the notes you held, in order, and stops after a short silence.', '**Check my phrase।** इसे दबाएँ और समूह एक बार अपनी गति से गाएँ। ऐप आपके ठहराए हुए स्वर क्रम से सुनता है और थोड़ी चुप्पी के बाद रुक जाता है।'),
+          X('**The result.** A chip is green if you sang that swara in order and in tune, red if it was the right swara but out of tune, and dashed if it was missed. A swara you sang that is not in the phrase counts as an extra note and does not lower your score. A quick slide between notes is not counted as a note.', '**परिणाम।** चिप हरा है अगर वह स्वर क्रम में और सुर में गाया, लाल अगर स्वर सही पर सुर से हटकर, और बिंदीदार किनारे वाला अगर छूट गया। जो स्वर समूह में नहीं था वह अतिरिक्त स्वर गिना जाता है और अंक नहीं घटाता। स्वरों के बीच की तेज़ मीड़ को स्वर नहीं गिना जाता।')] }],
+      tip: X('Phrase check hears each swara you hold for about a fifth of a second or longer. Sing each one clearly and keep a held swara steady.', 'Phrase check हर उस स्वर को सुनता है जिसे आप लगभग एक सेकंड के पाँचवें भाग या अधिक ठहराते हैं। हर स्वर साफ़ गाएँ और ठहरे हुए स्वर को स्थिर रखें।') },
     { id: 'record', t: X('Recording your singing', 'अपनी गायकी रिकॉर्ड करना'),
       p: X('Both Timing and Pitch can record your voice. Recordings are stored inside this browser on your phone and are never uploaded.',
            'Timing और Pitch दोनों आपकी आवाज़ रिकॉर्ड कर सकते हैं। रिकॉर्डिंग आपके फ़ोन के इसी ब्राउज़र में रहती है और कहीं अपलोड नहीं होती।'),
@@ -4270,7 +4547,7 @@ function wavParts(L, R, sr) {
   function stopListening() {
     if (!P.running) return;
     P.running = false; cancelAnimationFrame(P.raf);
-    alkCancel(''); pRecStop();
+    alkCancel(''); phCancel(''); pRecStop();
     var psec = Math.round((Date.now() - (P.t0ms || Date.now())) / 1000 - (P.logged || 0));
     if (psec >= 20) logHist({ kind: 'pitch', sec: psec });
     try { if (P.src) P.src.disconnect(); } catch (e) {}
@@ -4323,6 +4600,7 @@ function wavParts(L, R, sr) {
     if (P.detect) P.detect.vals.push(dec);
     if (P.hold) holdVoice(disp, t, m);
     if (P.alk) alkVoice(t, disp);
+    if (P.ph) phVoice(t, dec);
     if (P.now - P.lastUi > 0.06) { P.lastUi = P.now; updateReadout(); }
     return true;
   }
@@ -4346,7 +4624,7 @@ function wavParts(L, R, sr) {
       if (pr && pr.prob >= 0.82) voiced = handleVoice(t, pMidi(pr.hz));
     }
     if (!voiced && t - P.lastVoiced > 0.25 && P.last) { P.last = null; P.lastM = null; P.sm1.reset(); P.sm2.reset(); clearReadout(); }
-    holdTick(now); detectTick(now); alkTick(now);
+    holdTick(now); detectTick(now); alkTick(now); phTick(now);
     drawRibbon();
   }
 
@@ -4529,7 +4807,7 @@ function wavParts(L, R, sr) {
     if (!P.running) await startPitch();
     if (!P.running) return;
     P.hold = null; P.detect = null; holdUi(false);
-    var seq = alankarSeq(E.alkSel.value, pSteps(), 48), beat = clamp(60 / S.bpm, 0.5, 1.5), c = P.ctx;
+    var pat = E.alkSel.value, rs = pat === 'raag' ? raagSeq(P.thaat, 48) : null, seq = rs || alankarSeq(pat, pSteps(), 48), beat = clamp(60 / S.bpm, 0.5, 1.5), c = P.ctx;
     var t0 = c.currentTime + 4 * beat + 0.2, sa = saHz(P.sa, T.a4);
     P.alkG = c.createGain(); P.alkG.connect(c.destination);
     for (var i = 0; i < 4; i++) alkTone(t0 - (4 - i) * beat, i === 0 ? 1320 : 990, 0.05, 0.25);
@@ -4537,11 +4815,11 @@ function wavParts(L, R, sr) {
       alkTone(t0 + k * beat, 1500, 0.03, 0.07);
       if (E.alkGuide.checked) alkTone(t0 + k * beat, sa * Math.pow(2, off / 12), beat * 0.85, 0.16);
     });
-    P.alk = { seq: seq, beat: beat, t0: t0, cur: -2, lag: 0.15, slots: seq.map(function (o) { return { off: o, midis: [] }; }) };
+    P.alk = { pat: pat === 'raag' && !rs ? 'plain' : pat, seq: seq, beat: beat, t0: t0, cur: -2, lag: 0.15, slots: seq.map(function (o) { return { off: o, midis: [] }; }) };
     E.alkStrip.textContent = '';
     seq.forEach(function (off) { var sp = el('span', 'alkc', chipName(off)); sp.dataset.s = ''; E.alkStrip.appendChild(sp); });
     E.alkOut.hidden = true; alkUi(true);
-    E.alkStatus.textContent = 'Count-in. Then sing each note for one beat.';
+    E.alkStatus.textContent = pat === 'raag' && !rs ? 'This scale has no raag line, so it goes up and down the scale. Count-in, then one note per beat.' : 'Count-in. Then sing each note for one beat.';
   }
   function alkVoice(t, m) {
     var A = P.alk; if (!A) return;
@@ -4592,7 +4870,7 @@ function wavParts(L, R, sr) {
     o.hidden = false;
     var by = {}; Object.keys(res.by).forEach(function (k) { var b = res.by[k]; by[k] = [b.n, Math.round(b.sum), b.miss]; });
     var secs = A.seq.length * A.beat; P.logged += secs;
-    logHist({ kind: 'alankar', sec: secs, pct: res.pct, n: res.n, raag: thaatById(P.thaat).name.split(' (')[0], by: by });
+    logHist({ kind: 'alankar', sec: secs, pct: res.pct, n: res.n, pat: A.pat, raag: thaatById(P.thaat).name.split(' (')[0], by: by });
   }
   /* detect Sa from three seconds of a steady note */
   async function detectStart() {
@@ -4607,7 +4885,7 @@ function wavParts(L, R, sr) {
     P.detect = null;
     var pc = detectSa(D.vals);
     if (pc === null) { E.hStatus.textContent = 'No steady note was heard. Try again.'; return; }
-    setSa(pc); E.hStatus.textContent = 'Sa set to ' + NOTE_NAMES[pc] + '.';
+    setSa(pc); E.hStatus.textContent = 'Sa set to ' + NOTE_NAMES[pc] + '.'; learnCheck({ kind: 'sa' });
   }
   function setSa(pc) {
     P.sa = pc; E.saSel.value = String(pc); saveP();
@@ -4621,7 +4899,15 @@ function wavParts(L, R, sr) {
   }
   function updateScaleNotes() {
     var t = thaatById(P.thaat), steps = t.steps;
-    E.scaleNotes.textContent = 'Notes: ' + steps.map(function (x) { return sgs(x); }).join(' ') + (t.raag ? '. Only the notes are checked, not the raag\u2019s phrases.' : '');
+    var x = raagInfo(t.id);
+    E.scaleNotes.textContent = 'Notes: ' + steps.map(function (x) { return sgs(x); }).join(' ') + (t.raag || x ? '. Live pitch checks the notes. The “This raag” alankar and Phrase check below check the order.' : '');
+    if (!x) { E.raagInfo.hidden = true; E.raagInfo.textContent = ''; return; }
+    var hi = P.script === 'deva', nm = function (d) { return sgs(d % 12) + (d >= 12 ? '′' : ''); };
+    E.raagInfo.textContent = 'Aroha: ' + x.aroha.map(nm).join(' ') + '. Avroha: ' + x.avroha.map(nm).join(' ') + '. ' +
+      (x.vadi !== null && x.samvadi !== null ? 'Vadi ' + sgs(x.vadi) + ', samvadi ' + sgs(x.samvadi) + '. ' : '') +
+      (x.thaat ? x.thaat + ' thaat. ' : '') + (x.time ? 'Time: ' + RAAG_TIMES[x.time][hi ? 1 : 0] + '. ' : '') +
+      'Compiled by the app\u2019s author and not yet checked by a teacher, so confirm it with yours.';
+    E.raagInfo.hidden = false;
   }
   function setScriptUi() { E.scL.setAttribute('aria-pressed', String(P.script !== 'deva')); E.scD.setAttribute('aria-pressed', String(P.script === 'deva')); }
   function setScript(sc) { P.script = sc; saveP(); setScriptUi(); updateScaleNotes(); if (P.last) updateReadout(); }
@@ -4637,7 +4923,7 @@ function wavParts(L, R, sr) {
     var names = ['C', 'C♯ / D♭', 'D', 'D♯ / E♭', 'E', 'F', 'F♯ / G♭', 'G', 'G♯ / A♭', 'A', 'A♯ / B♭', 'B'];
     names.forEach(function (n, i) { var o = el('option', '', n); o.value = String(i); E.saSel.appendChild(o); });
     var g1 = document.createElement('optgroup'), g2 = document.createElement('optgroup');
-    g1.label = 'Thaats and scales'; g2.label = 'Raag notes (notes only, not phrases)';
+    g1.label = 'Thaats and scales'; g2.label = 'Raags';
     THAATS.forEach(function (t) { var o = el('option', '', t.name); o.value = t.id; (t.raag ? g2 : g1).appendChild(o); });
     E.thaatSel.appendChild(g1); E.thaatSel.appendChild(g2);
     ALANKARS.forEach(function (a) { var o = el('option', '', a.name); o.value = a.id; E.alkSel.appendChild(o); });
@@ -6360,14 +6646,14 @@ function wavParts(L, R, sr) {
   var curTab = 'beat', prac = 'beat';
   function showTab(name, fromHash) {
     if (name === 'practice') name = prac;
-    var which = ['tuner', 'drills', 'pitch', 'song', 'prefs', 'progress', 'guide', 'play'].indexOf(name) >= 0 ? name : 'beat';
+    var which = ['tuner', 'drills', 'pitch', 'song', 'prefs', 'progress', 'guide', 'play', 'learn'].indexOf(name) >= 0 ? name : 'beat';
     if (S.running && which !== curTab) { if (S.drill) cancelDrill(); else stop(); }
     curTab = which;
     var isPrac = which === 'beat' || which === 'pitch' || which === 'song'; if (isPrac) prac = which;
-    E.paneBeat.hidden = which !== 'beat'; E.paneDrills.hidden = which !== 'drills'; E.panePitch.hidden = which !== 'pitch'; E.paneSong.hidden = which !== 'song'; E.paneTune.hidden = which !== 'tuner'; E.paneSet.hidden = which !== 'prefs'; E.paneProg.hidden = which !== 'progress'; E.paneGuide.hidden = which !== 'guide'; E.panePlay.hidden = which !== 'play';
+    E.paneBeat.hidden = which !== 'beat'; E.paneDrills.hidden = which !== 'drills'; E.panePitch.hidden = which !== 'pitch'; E.paneSong.hidden = which !== 'song'; E.paneTune.hidden = which !== 'tuner'; E.paneSet.hidden = which !== 'prefs'; E.paneProg.hidden = which !== 'progress'; E.paneGuide.hidden = which !== 'guide'; E.panePlay.hidden = which !== 'play'; E.paneLearn.hidden = which !== 'learn';
     E.modeSw.hidden = !isPrac;
     E.msBeat.setAttribute('aria-pressed', String(which === 'beat')); E.msPitch.setAttribute('aria-pressed', String(which === 'pitch')); E.msSong.setAttribute('aria-pressed', String(which === 'song'));
-    [[isPrac, E.tabBeat], [which === 'play', E.tabPlay], [which === 'drills', E.tabDrills], [which === 'tuner', E.tabTune], [which === 'prefs', E.tabSet], [which === 'progress', E.tabProg], [which === 'guide', E.tabGuide]].forEach(function (x) {
+    [[isPrac, E.tabBeat], [which === 'learn', E.tabLearn], [which === 'play', E.tabPlay], [which === 'drills', E.tabDrills], [which === 'tuner', E.tabTune], [which === 'prefs', E.tabSet], [which === 'progress', E.tabProg], [which === 'guide', E.tabGuide]].forEach(function (x) {
       x[1].setAttribute('aria-selected', String(x[0])); x[1].tabIndex = x[0] ? 0 : -1;
     });
     if (which !== 'tuner') stopTuner();
@@ -6382,8 +6668,139 @@ function wavParts(L, R, sr) {
     var tsel = document.querySelector('.tab[aria-selected="true"]'); if (tsel && tsel.scrollIntoView) { try { tsel.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} }
     if (which === 'drills' && E.drillRun.hidden && E.drResult.hidden) renderDrillList();
     if (which === 'progress') renderProgress();
+    if (which === 'learn') renderLearn();
     if (which === 'guide' && !E.gBody.children.length) renderGuide();
     if (DEV && CALS) updateDevUi();
+  }
+
+  /* ---------- phrase check ---------- */
+  var DEG_TOKEN = ['Sa', 'Re♭', 'Re', 'Ga♭', 'Ga', 'Ma', 'Ma^', 'Pa', 'Dha♭', 'Dha', 'Ni♭', 'Ni'];
+  function phText(offs) { return offs.map(function (d) { return DEG_TOKEN[d % 12]; }).join(' '); }
+  function phChipsFor(degs) {
+    E.phStrip.textContent = '';
+    degs.forEach(function (d) { var sp = el('span', 'alkc', chipName(d)); sp.dataset.s = ''; E.phStrip.appendChild(sp); });
+  }
+  function phUi(on) { E.phBtn.textContent = on ? 'Cancel' : 'Check my phrase'; E.phIn.disabled = on; }
+  function phLine(kind) {
+    var x = raagInfo(P.thaat), st = pSteps(), up = x ? x.aroha : st.concat([12]), dn = x ? x.avroha : st.concat([12]).reverse();
+    E.phIn.value = phText(kind === 'aroha' ? up : dn); phChipsFor(parsePhrase(E.phIn.value).degs);
+  }
+  async function phHear() {
+    var pr = parsePhrase(E.phIn.value);
+    if (pr.bad.length || pr.degs.length < 1) { E.phStatus.textContent = pr.bad.length ? 'Not understood: ' + pr.bad.join(', ') + '. See the help line.' : 'Type a phrase first.'; return; }
+    var c = ensurePCtx(); if (!c) return;
+    try { await c.resume(); } catch (e) {}
+    var g = c.createGain(); g.connect(c.destination);
+    var sa = saHz(P.sa, T.a4), off = pr.degs[0], t = c.currentTime + 0.1, step = 0.7;
+    pr.degs.forEach(function (d, i) {
+      if (i) { var prev = off; off = d; while (off - prev > 6) off -= 12; while (prev - off > 6) off += 12; }
+      var o = c.createOscillator(), gn = c.createGain(); o.type = 'triangle'; o.frequency.value = sa * Math.pow(2, off / 12);
+      gn.gain.setValueAtTime(0.0001, t + i * step); gn.gain.linearRampToValueAtTime(0.22, t + i * step + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, t + i * step + step * 0.92);
+      o.connect(gn); gn.connect(g); o.start(t + i * step); o.stop(t + i * step + step);
+    });
+    phChipsFor(pr.degs); E.phStatus.textContent = 'Listen, then press Check my phrase and sing it.';
+    setTimeout(function () { try { g.disconnect(); } catch (e) {} maybeClosePCtx(); }, (pr.degs.length * step + 0.4) * 1000);
+  }
+  async function phStart() {
+    if (P.ph) { phCancel('Cancelled.'); return; }
+    var pr = parsePhrase(E.phIn.value);
+    if (pr.bad.length) { E.phStatus.textContent = 'Not understood: ' + pr.bad.join(', ') + '. See the help line.'; return; }
+    if (pr.degs.length < 2) { E.phStatus.textContent = 'Write at least two swaras.'; return; }
+    if (pr.degs.length > 24) { E.phStatus.textContent = 'Keep it to 24 swaras or fewer.'; return; }
+    if (!P.running) await startPitch();
+    if (!P.running) return;
+    P.hold = null; P.detect = null; holdUi(false); alkCancel('');
+    var now = P.ctx.currentTime;
+    P.ph = { degs: pr.degs, samples: [], t0: now, started: 0, lastV: 0, end: now + 6 + pr.degs.length * 2.5 };
+    phChipsFor(pr.degs); E.phOut.hidden = true; phUi(true);
+    E.phStatus.textContent = 'Listening. Sing the phrase once, at your own pace.';
+  }
+  function phVoice(t, m) { var H = P.ph; if (!H) return; H.samples.push({ t: t, m: m }); H.started = 1; H.lastV = P.now; }
+  function phTick(now) {
+    var H = P.ph; if (!H) return;
+    if (now > H.end || (H.started && now - H.lastV > 1.4)) phFinish();
+  }
+  function phCancel(msg) {
+    if (!P.ph) return; P.ph = null; phUi(false);
+    if (msg) E.phStatus.textContent = msg;
+  }
+  function phFinish() {
+    var H = P.ph; P.ph = null; phUi(false);
+    var segs = segmentSwaras(H.samples, P.sa), tol = ptol();
+    if (segs.length < 1) { E.phStatus.textContent = 'Hardly any singing was heard. Move closer to the microphone and try again.'; return; }
+    var res = matchPhrase(H.degs, segs, tol);
+    res.notes.forEach(function (nt, j) { E.phStrip.children[j].dataset.s = nt.state === 'ok' ? 'ok' : nt.state === 'off' ? 'bad' : 'miss'; });
+    var heard = segs.map(function (sg) { return chipName(sg.deg); }).join(' ');
+    E.phStatus.textContent = res.okN + ' of ' + res.n + ' swaras right and in tune (±' + tol + ' cents). I heard: ' + heard + '.';
+    var o = E.phOut; o.textContent = '';
+    o.appendChild(kpi('Right and in tune', res.pct + '%', res.okN + ' of ' + res.n + ' swaras'));
+    o.appendChild(kpi('In the right order', res.inOrder ? 'Yes' : res.matched + ' of ' + res.n, res.inOrder ? 'every swara was there, in order' : (res.n - res.matched) + ' missed'));
+    o.appendChild(kpi('Extra notes', String(res.extra), res.extra ? 'sung that are not in the phrase' : 'none'));
+    o.hidden = false;
+    var secs = Math.max(1, (segs[segs.length - 1].t1 - segs[0].t0)); P.logged += secs;
+    logHist({ kind: 'phrase', sec: secs, pct: res.pct, n: res.n, ord: res.inOrder, raag: thaatById(P.thaat).name.split(' (')[0] });
+  }
+
+  /* ---------- guided path ---------- */
+  var LRN_KEY = 'syncvox.learn.v1', LRN = { done: {} }, lrToastT = 0;
+  try { var lj = JSON.parse(localStorage.getItem(LRN_KEY) || '{}'); if (lj && lj.done && typeof lj.done === 'object') LRN.done = lj.done; } catch (e) {}
+  function saveLearn() { try { localStorage.setItem(LRN_KEY, JSON.stringify(LRN)); } catch (e) {} }
+  function lrL() { return gLang === 'hi' ? 'hi' : 'en'; }
+  function lrDone() { var m = {}; lessonStatus(HIST, PROG, LRN.done).forEach(function (x) { m[x.id] = x.done; }); return m; }
+  function lrSeed() {
+    var d = lrDone(), ch = false;
+    LESSONS.forEach(function (l) { if (d[l.id] && !LRN.done[l.id]) { LRN.done[l.id] = 1; ch = true; } });
+    if (ch) saveLearn();
+  }
+  function learnCheck(rec) {
+    var fresh = [];
+    LESSONS.forEach(function (l) {
+      if (LRN.done[l.id]) return;
+      var ok = false; try { ok = !!l.test(rec); } catch (e) {}
+      if (ok) { LRN.done[l.id] = Date.now(); fresh.push(l); }
+    });
+    if (!fresh.length) return;
+    saveLearn();
+    var L = lrL(), t = fresh.map(function (l) { return l.title[L]; }).join(', ');
+    E.lrToast.textContent = (L === 'hi' ? 'पाठ पूरा: ' : 'Lesson complete: ') + t; E.lrToast.hidden = false;
+    clearTimeout(lrToastT); lrToastT = setTimeout(function () { E.lrToast.hidden = true; }, 5000);
+    if (curTab === 'learn') renderLearn();
+  }
+  function lrGo(l) {
+    var g = l.go;
+    if (g.thaat) { P.thaat = g.thaat; E.thaatSel.value = g.thaat; saveP(); updateScaleNotes(); }
+    if (g.alk) E.alkSel.value = g.alk;
+    if (g.phrase) { E.phIn.value = g.phrase; phChipsFor(parsePhrase(g.phrase).degs); }
+    showTab(g.tab);
+  }
+  function renderLearn() {
+    var L = lrL(), hi = L === 'hi', done = lrDone(), n = LESSONS.filter(function (l) { return done[l.id]; }).length, next = null;
+    LESSONS.forEach(function (l) { if (!next && !done[l.id]) next = l; });
+    E.lrEn.setAttribute('aria-pressed', String(!hi)); E.lrHi.setAttribute('aria-pressed', String(hi));
+    E.lrTitle.textContent = hi ? 'आपका रास्ता' : 'Your path';
+    E.lrCount.textContent = n + ' / ' + LESSONS.length;
+    E.lrBar.style.width = Math.round(100 * n / LESSONS.length) + '%';
+    E.lrNext.textContent = next ? (hi ? 'अगला: ' : 'Next: ') + next.title[L] : (hi ? 'पूरा रास्ता हो गया। बधाई!' : 'Path complete. Well done!');
+    E.lrNote.textContent = hi
+      ? 'कोई भी पाठ अभ्यास में लक्ष्य पूरा होते ही अपने आप पूरा हो जाता है, किसी भी क्रम में। राग की जानकारी ऐप के लेखक ने इकट्ठा की है और किसी गुरु से जाँची नहीं गई है।'
+      : 'A lesson finishes by itself when you reach its target in practice, in any order. The raag details were compiled by the app’s author and have not been checked by a teacher.';
+    var host = E.lrList; host.textContent = '';
+    LESSON_UNITS.forEach(function (u) {
+      var ls = LESSONS.filter(function (l) { return l.unit === u.id; }); if (!ls.length) return;
+      host.appendChild(el('div', 'lrunit', (hi ? 'भाग ' : 'Unit ') + u.id + ' · ' + u.title[L]));
+      ls.forEach(function (l) {
+        var card = el('div', 'lrcard'); card.dataset.s = done[l.id] ? 'done' : (next && next.id === l.id ? 'next' : '');
+        card.appendChild(el('span', 'lvl', done[l.id] ? '✓' : String(LESSONS.indexOf(l) + 1)));
+        var body = el('div'); body.appendChild(el('p', 'lrt', l.title[L])); body.appendChild(el('p', 'lrp', (hi ? 'पास होने के लिए: ' : 'To pass: ') + l.pass[L])); card.appendChild(body);
+        var dt = el('details'); dt.appendChild(el('summary', '', hi ? 'क्यों और कैसे' : 'Why and how'));
+        var p1 = el('p'), b1 = el('b', '', hi ? 'क्यों: ' : 'Why: '); p1.appendChild(b1); p1.appendChild(document.createTextNode(l.why[L])); dt.appendChild(p1);
+        var p2 = el('p'), b2 = el('b', '', hi ? 'कैसे: ' : 'How: '); p2.appendChild(b2); p2.appendChild(document.createTextNode(l.how[L])); dt.appendChild(p2);
+        card.appendChild(dt);
+        var row = el('div', 'row'), go = el('button', 'mini main', done[l.id] ? (hi ? 'फिर से करें' : 'Practise again') : (hi ? 'शुरू करें' : 'Go')); go.type = 'button';
+        go.addEventListener('click', function () { lrGo(l); }); row.appendChild(go); card.appendChild(row);
+        host.appendChild(card);
+      });
+    });
   }
 
   /* ---------- wiring ---------- */
@@ -6453,6 +6870,7 @@ function wavParts(L, R, sr) {
 
   E.tabBeat.addEventListener('click', function () { showTab('practice'); });
   E.tabTune.addEventListener('click', function () { showTab('tuner'); });
+  E.tabLearn.addEventListener('click', function () { showTab('learn'); });
   E.tabPlay.addEventListener('click', function () { showTab('play'); });
   E.tabDrills.addEventListener('click', function () { showTab('drills'); });
   E.tabSet.addEventListener('click', function () { showTab('prefs'); });
@@ -6461,7 +6879,7 @@ function wavParts(L, R, sr) {
   E.msBeat.addEventListener('click', function () { showTab('beat'); });
   E.msPitch.addEventListener('click', function () { showTab('pitch'); });
   E.msSong.addEventListener('click', function () { showTab('song'); });
-  var TABS = [[E.tabBeat, 'practice'], [E.tabPlay, 'play'], [E.tabDrills, 'drills'], [E.tabProg, 'progress'], [E.tabTune, 'tuner'], [E.tabSet, 'prefs'], [E.tabGuide, 'guide']];
+  var TABS = [[E.tabBeat, 'practice'], [E.tabLearn, 'learn'], [E.tabPlay, 'play'], [E.tabDrills, 'drills'], [E.tabProg, 'progress'], [E.tabTune, 'tuner'], [E.tabSet, 'prefs'], [E.tabGuide, 'guide']];
   TABS.forEach(function (tb, idx) {
     tb[0].addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -6469,6 +6887,15 @@ function wavParts(L, R, sr) {
       showTab(n[1]); n[0].focus();
     });
   });
+  E.lrEn.addEventListener('click', function () { setGuideLang('en'); renderLearn(); });
+  E.lrHi.addEventListener('click', function () { setGuideLang('hi'); renderLearn(); });
+  E.phBtn.addEventListener('click', phStart);
+  E.phHear.addEventListener('click', phHear);
+  E.phAro.addEventListener('click', function () { phLine('aroha'); });
+  E.phAva.addEventListener('click', function () { phLine('avroha'); });
+  E.phIn.addEventListener('input', function () { var r = parsePhrase(E.phIn.value); if (!r.bad.length) phChipsFor(r.degs); });
+  E.phIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); phStart(); } });
+  lrSeed();
   window.addEventListener('hashchange', function () { showTab(location.hash.slice(1), true); });
   E.tStart.addEventListener('click', function () { if (T.running) stopTuner(); else startTuner(); });
   E.tuning.addEventListener('change', function () { T.tun = +E.tuning.value; T.sel = -1; resetTuning(); saveTuner(); });
