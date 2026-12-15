@@ -950,7 +950,7 @@ body.plfs-on { overflow: hidden; }
             <label class="tog"><span>Karaoke (reduce the singer’s voice)</span><input class="sw" id="sgKara" type="checkbox"></label>
             <div class="field" id="sgKStrBox" hidden style="margin-top:8px">
               <span class="lab" id="sgKStrL">Strength</span>
-              <div class="seg" role="group" aria-labelledby="sgKStrL"><button type="button" id="sgKN" aria-pressed="true">Normal</button><button type="button" id="sgKS" aria-pressed="false">Strong</button></div>
+              <div class="seg" role="group" aria-labelledby="sgKStrL"><button type="button" id="sgKN" aria-pressed="true">Normal</button><button type="button" id="sgKS" aria-pressed="false">Strong</button><button type="button" id="sgKB" aria-pressed="false">Keep band</button></div>
             </div>
             <div class="field" style="margin-top:8px"><label class="lab" for="sgKey">Key for my voice</label><select class="select" id="sgKey"></select></div>
             <div class="field" id="sgKProgBox" hidden>
@@ -1080,7 +1080,7 @@ body.plfs-on { overflow: hidden; }
 
   <div class="pane" id="paneGuide" role="tabpanel" aria-labelledby="tabGuide" hidden>
     <section class="case" aria-label="User guide">
-      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v29</span></div>
+      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v30</span></div>
       <span class="lab" id="gLangLabel">Language</span>
       <div class="seg" role="group" aria-labelledby="gLangLabel">
         <button type="button" id="gEn" aria-pressed="true">English</button>
@@ -2464,6 +2464,10 @@ function dspFft(n) {
 }
 /* Looks at every frequency in every short slice of the song. Where the left and right ears hear the same thing (the usual place
    of the singer), the sound is turned down. Where they differ (instruments placed to a side), it stays. Bass below 100 Hz is kept.
+   Voice-following (only when o.guide === true): in each slice the app also looks for a singing pitch in the centre sound and turns
+   the sound down hardest on that pitch and its overtones. Centre sounds that are not on the voice's overtones (drums, a centred
+   bass line, most of the air around the voice) are turned down less. Above 4 kHz the reduction fades out, so cymbals and hats stay.
+   This is signal processing, not a trained model: it cannot tell a singer from a centred instrument playing the same notes.
    step(ms) works for about ms milliseconds and returns how far along it is (0 to 1). */
 function karaokeStart(L, R, sr, o) {
   o = o || {};
@@ -2473,6 +2477,26 @@ function karaokeStart(L, R, sr, o) {
   var scale = 2 * H / N, zr = new Float32Array(N), zi = new Float32Array(N), accL = new Float32Array(N), accR = new Float32Array(N);
   var g = new Float32Array(nB + 2), gp = new Float32Array(nB), outL = new Int16Array(len), outR = new Int16Array(len);
   var F = Math.ceil((len + N - H) / H), f = 0, before = 0, after = 0, k0 = Math.ceil(200 * N / sr), k1 = Math.floor(4000 * N / sr), kLo = 100 * N / sr, kHi = 200 * N / sr;
+  var guide = o.guide === true, sal = new Float32Array(nB + 8), strg = new Float32Array(nB + 8), kTop = Math.min(nB - 2, Math.floor(8000 * N / sr)), kMid = Math.min(nB - 2, Math.floor(4000 * N / sr));
+  var csum = new Float64Array(nB + 9), twv = new Float32Array(nB + 9);
+  /* Works out, bin by bin, how tonal the centre sound is: a bin standing well above the bins around it is part of a sung or played
+     note, a bin level with its neighbours is noise (drums, hats, breath). Notes get the full reduction, noise only a little. */
+  function guideFrame() {
+    var k, W2 = 6, lo, hi, mean, rt;
+    csum[0] = 0; for (k = 0; k < nB; k++) csum[k + 1] = csum[k] + sal[k];
+    for (k = 0; k < nB; k++) {
+      lo = k - W2 < 0 ? 0 : k - W2; hi = k + W2 > nB - 1 ? nB - 1 : k + W2;
+      mean = (csum[hi + 1] - csum[lo]) / (hi - lo + 1); rt = (sal[k] + 1e-3) / (mean + 1e-3);
+      rt = (rt - 1.2) / 0.8; twv[k] = rt < 0 ? 0 : rt > 1 ? 1 : rt;
+    }
+    for (k = 0; k < nB; k++) {
+      var w = twv[k], q;
+      if (k > 0 && (q = 0.8 * twv[k - 1]) > w) w = q; if (k > 1 && (q = 0.5 * twv[k - 2]) > w) w = q;
+      if (k < nB - 1 && (q = 0.8 * twv[k + 1]) > w) w = q; if (k < nB - 2 && (q = 0.5 * twv[k + 2]) > w) w = q;
+      var tp = k <= kMid ? 1 : k >= kTop ? 0.3 : 1 - 0.7 * (k - kMid) / (kTop - kMid);
+      strg[k] = tp * (w + (1 - w) * 0.3);
+    }
+  }
   function frame() {
     var s = f * H - (N - H), i, k, kk;
     for (i = 0; i < N; i++) { var p = s + i; if (p >= 0 && p < len) { zr[i] = L[p] * win[i]; zi[i] = R[p] * win[i]; } else { zr[i] = 0; zi[i] = 0; } }
@@ -2485,11 +2509,14 @@ function karaokeStart(L, R, sr, o) {
       var t = 1 - c, m = power >= 4 ? (t * t) * (t * t) : power === 3 ? t * t * t : t * t;
       if (k < kLo) m = 1; else if (k < kHi) m = m + (1 - m) * (kHi - k) / (kHi - kLo);
       g[k + 1] = m < 0.01 ? 0.01 : m;
+      if (guide) sal[k] = Math.sqrt(a + b) * (c > 1 ? 1 : c);
     }
+    if (guide) guideFrame();
     g[0] = g[1]; g[nB + 1] = g[nB];
     for (k = 0; k < nB; k++) {
       kk = (N - k) & (N - 1);
       var gs = 0.7 * (0.25 * g[k] + 0.5 * g[k + 1] + 0.25 * g[k + 2]) + 0.3 * gp[k]; gp[k] = gs;
+      if (guide) { gs = 1 - strg[k] * (1 - gs); if (gs < 0.01) gs = 0.01; }
       var lr2 = 0.5 * (zr[k] + zr[kk]), li2 = 0.5 * (zi[k] - zi[kk]), rr2 = 0.5 * (zi[k] + zi[kk]), ri2 = -0.5 * (zr[k] - zr[kk]);
       if (k >= k0 && k <= k1) { var e = lr2 * lr2 + li2 * li2 + rr2 * rr2 + ri2 * ri2; before += e; after += e * gs * gs; }
       lr2 *= gs; li2 *= gs; rr2 *= gs; ri2 *= gs;
@@ -4181,7 +4208,7 @@ function lessonStatus(hist, prog, done) {
         { h: X('Karaoke and key for your own song', 'अपने गाने के लिए कराओके और स्केल'), steps: [
           X('**Add the song.** Press **Read an audio file** and pick the song from your phone. The file stays on your phone and is remembered for next time. Even if no melody is found, the song is still loaded for karaoke.', '**गाना जोड़ें.** **Read an audio file** दबाएँ और अपने फ़ोन से गाना चुनें। फ़ाइल आपके फ़ोन में ही रहती है और अगली बार के लिए याद रखी जाती है। धुन न मिले तब भी गाना कराओके के लिए लोड रहता है।'),
           X('**Switch Karaoke on.** Choose **My file** under Background music, then switch **Karaoke** on. A bar shows the app preparing the song once, and **Cancel** stops it. When it is done the app says how much quieter the singer became. Songs up to 7 minutes work.', '**कराओके चालू करें.** पृष्ठभूमि संगीत में **My file** चुनें, फिर **Karaoke** चालू करें। एक पट्टी दिखाती है कि ऐप गाना एक बार तैयार कर रहा है, और **Cancel** उसे रोक देता है। पूरा होने पर ऐप बताता है कि गायक की आवाज़ कितनी कम हुई। 7 मिनट तक के गाने चलते हैं।'),
-          X('**Strength.** **Normal** keeps more of the music. **Strong** takes out more of the voice, but it can also thin out instruments in the middle. If some voice remains, try Strong.', '**तीव्रता.** **Normal** संगीत ज़्यादा बचाकर रखता है। **Strong** आवाज़ ज़्यादा हटाता है, पर बीच के वाद्य भी हल्के हो सकते हैं। कुछ आवाज़ बची रहे तो Strong आज़माएँ।'),
+          X('**Strength.** **Normal** keeps more of the music. **Strong** takes out more of the voice, but it can also thin out instruments in the middle. If some voice remains, try Strong. **Keep band** follows the singing notes and turns them down hardest, so drums, cymbals and noisy sounds in the middle stay louder. A centred instrument playing sustained notes is still reduced, and a very breathy or heavily echoed voice may stay in more. Try it by ear.', '**तीव्रता.** **Normal** संगीत ज़्यादा बचाकर रखता है। **Strong** आवाज़ ज़्यादा हटाता है, पर बीच के वाद्य भी हल्के हो सकते हैं। कुछ आवाज़ बची रहे तो Strong आज़माएँ। **Keep band** गाए जा रहे स्वरों को पहचानकर उन्हें सबसे ज़्यादा कम करता है, इसलिए बीच के ड्रम, झाँझ और शोर जैसी आवाज़ें ज़्यादा बची रहती हैं। बीच का कोई वाद्य लगातार स्वर बजाए तो वह फिर भी कम होता है, और बहुत हवादार या गूँजदार आवाज़ ज़्यादा बच सकती है। कान से परखकर देखें।'),
           X('**Key for my voice.** Pick a key from 6 semitones lower to 6 higher. The song is prepared again in that key, and the notes you are guided to sing move with it. This works with or without karaoke.', '**मेरी आवाज़ के लिए स्केल.** 6 सेमिटोन नीचे से 6 ऊपर तक कोई स्केल चुनें। गाना उसी स्केल में फिर से तैयार होता है और आपको जो सुर गाने हैं वे भी साथ बदलते हैं। यह कराओके के साथ या उसके बिना, दोनों में चलता है।'),
           X('**Sing.** Press **Hear the song** to try it, then **Start singing**. You are guided the same way with karaoke on or off. Karaoke only changes what you hear.', '**गाएँ.** **Hear the song** से सुनकर देखें, फिर **Start singing** दबाएँ। कराओके चालू हो या बंद, आपका मार्गदर्शन एक ही तरह होता है। कराओके सिर्फ़ यह बदलता है कि आप क्या सुनते हैं।'),
           X('**Know its limits.** The app reduces sound that is the same in both ears, which is usually the singer, so it is a reduction and not a clean removal. Echo and a voice spread to both sides stay in. Some centred instruments get quieter too. A mono file cannot be reduced. Changing the key can add a slight wobble to the sound. There are no lyrics on screen.', '**सीमाएँ.** ऐप वह आवाज़ कम करता है जो दोनों कानों में एक जैसी होती है, जो अक्सर गायक की होती है, इसलिए यह आवाज़ को कम करता है, पूरी तरह हटाता नहीं। गूँज और दोनों तरफ़ फैली आवाज़ बची रहती है। बीच के कुछ वाद्य भी हल्के हो सकते हैं। मोनो फ़ाइल में आवाज़ कम नहीं हो सकती। स्केल बदलने पर आवाज़ में हल्की थरथराहट आ सकती है। स्क्रीन पर गीत के बोल नहीं आते।')] },
@@ -4281,7 +4308,7 @@ function lessonStatus(hist, prog, done) {
         { q: X('The audio file gave wrong or too many notes.', 'ऑडियो फ़ाइल से ग़लत या बहुत ज़्यादा सुर आए।'),
           a: X('The reader follows one clear melody. Music, drums and several voices confuse it. Try a recording of just the voice or one instrument, or press Hear the melody and correct the notes in the box.', 'यह पढ़ने वाला एक साफ़ धुन के पीछे चलता है। संगीत, ढोलक और कई आवाज़ें इसे उलझा देती हैं। सिर्फ़ आवाज़ या एक वाद्य की रिकॉर्डिंग आज़माएँ, या Hear the melody दबाकर बॉक्स में सुर ठीक करें।') },
         { q: X('I can still hear the singer with Karaoke on.', 'कराओके चालू है फिर भी मुझे गायक सुनाई देता है।'),
-          a: X('Karaoke reduces sound that is the same in both ears. Songs where the voice has echo or is spread wide keep some of it. Try the Strong setting. After preparing, the app says how much quieter the singer became; a small number means this song cannot be separated well. A mono file cannot be reduced at all.', 'कराओके वह आवाज़ कम करता है जो दोनों कानों में एक जैसी होती है। जिन गानों में आवाज़ में गूँज हो या वह चौड़ी फैली हो, उनमें कुछ आवाज़ बची रहती है। Strong सेटिंग आज़माएँ। तैयार होने के बाद ऐप बताता है कि गायक की आवाज़ कितनी कम हुई; छोटी संख्या का मतलब है कि इस गाने को अच्छी तरह अलग नहीं किया जा सकता। मोनो फ़ाइल में आवाज़ बिल्कुल कम नहीं हो सकती।') },
+          a: X('Karaoke reduces sound that is the same in both ears. Songs where the voice has echo or is spread wide keep some of it. Try the Strong setting, or Keep band if the drums sound thin. After preparing, the app says how much quieter the singer became; a small number means this song cannot be separated well. A mono file cannot be reduced at all.', 'कराओके वह आवाज़ कम करता है जो दोनों कानों में एक जैसी होती है। जिन गानों में आवाज़ में गूँज हो या वह चौड़ी फैली हो, उनमें कुछ आवाज़ बची रहती है। Strong सेटिंग आज़माएँ, या ड्रम पतले लगें तो Keep band। तैयार होने के बाद ऐप बताता है कि गायक की आवाज़ कितनी कम हुई; छोटी संख्या का मतलब है कि इस गाने को अच्छी तरह अलग नहीं किया जा सकता। मोनो फ़ाइल में आवाज़ बिल्कुल कम नहीं हो सकती।') },
         { q: X('The Karaoke switch or the key menu is missing or greyed out.', 'कराओके का स्विच या स्केल का मेन्यू नहीं दिख रहा या धुँधला है।'),
           a: X('They show only when Background music is My file, so add a file with Read an audio file first. They are greyed out while the song is being prepared and while you sing. The Karaoke switch is also greyed out for a mono file.', 'ये तभी दिखते हैं जब पृष्ठभूमि संगीत My file हो, इसलिए पहले Read an audio file से फ़ाइल जोड़ें। गाना तैयार होते समय और गाते समय ये धुँधले रहते हैं। मोनो फ़ाइल में कराओके का स्विच भी धुँधला रहता है।') },
         { q: X('Preparing the song takes long, or it says it could not prepare it.', 'गाना तैयार होने में देर लग रही है, या वह कहता है कि तैयार नहीं हो सका।'),
@@ -5316,7 +5343,7 @@ function lessonStatus(hist, prog, done) {
     if (['none', 'drone', 'file', 'player'].indexOf(so.back) >= 0) SG.back = so.back;
     if (so.relaxed === false) SG.relaxed = false;
     if (so.rec === false) SG.rec = false;
-    SG.kara = so.kara === true; if (so.kstr === 's') SG.kstr = 's'; if (so.key >= -6 && so.key <= 6) SG.key = so.key | 0; SG.audio = so.audio === true; SG.synced = so.synced === true; SG.fileDur = +so.fileDur > 0 ? +so.fileDur : 0;
+    SG.kara = so.kara === true; if (so.kstr === 's' || so.kstr === 'b') SG.kstr = so.kstr; if (so.key >= -6 && so.key <= 6) SG.key = so.key | 0; SG.audio = so.audio === true; SG.synced = so.synced === true; SG.fileDur = +so.fileDur > 0 ? +so.fileDur : 0;
     if (Array.isArray(so.notes)) SG.notes = so.notes.filter(function (n) { return n && n.t0 >= 0 && n.d > 0 && n.midi >= 30 && n.midi <= 100; }).slice(0, 3000).map(function (n) { return { t0: +n.t0, d: +n.d, midi: n.midi | 0 }; });
   } catch (e) {}
   function saveSG() { try { localStorage.setItem(SGK, JSON.stringify(SG)); } catch (e) {} }
@@ -5495,7 +5522,7 @@ function lessonStatus(hist, prog, done) {
     var show = SG.back === 'file'; E.sgKaraBox.hidden = !show; if (!show) return;
     var mono = SG.fileSt === 'mono', busy = !!G.kBusy, lock = G.running || busy, on = SG.kara && !mono;
     E.sgKara.checked = on; E.sgKara.disabled = mono || lock; E.sgKStrBox.hidden = !on;
-    E.sgKN.setAttribute('aria-pressed', String(SG.kstr !== 's')); E.sgKS.setAttribute('aria-pressed', String(SG.kstr === 's')); E.sgKN.disabled = E.sgKS.disabled = lock;
+    E.sgKN.setAttribute('aria-pressed', String(SG.kstr !== 's' && SG.kstr !== 'b')); E.sgKS.setAttribute('aria-pressed', String(SG.kstr === 's')); E.sgKB.setAttribute('aria-pressed', String(SG.kstr === 'b')); E.sgKN.disabled = E.sgKS.disabled = E.sgKB.disabled = lock;
     var orig = (((SG.sa - SG.key) % 12) + 12) % 12;
     for (var k = -6; k <= 6; k++) { var o = E.sgKey.options[k + 6]; if (o) o.textContent = k === 0 ? 'Original key (Sa ' + NOTE_NAMES[orig] + ')' : (k > 0 ? 'Higher by ' : 'Lower by ') + Math.abs(k) + (Math.abs(k) === 1 ? ' semitone' : ' semitones') + ' (Sa ' + NOTE_NAMES[(((orig + k) % 12) + 12) % 12] + ')'; }
     E.sgKey.value = String(SG.key); E.sgKey.disabled = lock; E.sgKaraTry.disabled = lock; E.sgKProgBox.hidden = !busy;
@@ -5651,7 +5678,7 @@ function lessonStatus(hist, prog, done) {
         buf = null; if (ab.duration > KARA_MAX) throw new Error('long');
         var L = ab.getChannelData(0), R = ab.numberOfChannels > 1 ? ab.getChannelData(1) : L, doK = sp.kara && SG.fileSt !== 'mono', doS = sp.key !== 0, w1 = doK && doS ? 0.55 : 1, oL, oR, red = 0, f, i, n = Math.min(L.length, R.length);
         if (doK) {
-          var kj = karaokeStart(L, R, KARA_SR, sp.kstr === 's' ? { power: 4, boost: 1.15 } : { power: 2 });
+          var kj = karaokeStart(L, R, KARA_SR, sp.kstr === 's' ? { power: 4, boost: 1.15 } : sp.kstr === 'b' ? { power: 2, guide: true } : { power: 2 });
           do { f = kj.step(30); sgKProg(0.04 + 0.92 * w1 * f, 'Reducing the singer’s voice…'); await sgYield(); if (job.cancel) throw new Error('cancel'); } while (f < 1);
           oL = kj.outL; oR = kj.outR; red = kj.reductionDb();
         } else {
@@ -5667,7 +5694,7 @@ function lessonStatus(hist, prog, done) {
         sgKProg(0.98, 'Saving…');
         G.playBlob = new Blob(wavParts(oL, oR, KARA_SR), { type: 'audio/wav' }); G.playSig = sig; sgRevokePlay(); oL = oR = null;
         var kept = await sgFileOp('readwrite', function (os) { return os.put({ blob: G.playBlob, sig: sig }, 'play'); });
-        msg = doK ? (red >= 9 ? 'Done. The singer is much quieter (about ' + Math.round(red) + ' dB less in the middle of the mix).' : red >= 4 ? 'Done. The singer is quieter (about ' + Math.round(red) + ' dB less), but some voice remains.' : 'Done, but only about ' + Math.round(red) + ' dB of the middle sound could be taken out. In this song the voice is spread to both sides, so much of it remains. Try Strong.') : 'Done.';
+        msg = doK && sp.kstr === 'b' ? 'Done. The singing notes are turned down and the drums and other noisy sounds in the middle are kept (about ' + Math.round(red) + ' dB less overall). If you still hear the singer, try Strong.' : doK ? (red >= 9 ? 'Done. The singer is much quieter (about ' + Math.round(red) + ' dB less in the middle of the mix).' : red >= 4 ? 'Done. The singer is quieter (about ' + Math.round(red) + ' dB less), but some voice remains.' : 'Done, but only about ' + Math.round(red) + ' dB of the middle sound could be taken out. In this song the voice is spread to both sides, so much of it remains. Try Strong.') : 'Done.';
         if (kept === null) msg += ' It could not be kept for next time.';
         good = true;
       }
@@ -6075,6 +6102,7 @@ function lessonStatus(hist, prog, done) {
   E.sgKara.addEventListener('change', function () { sgChange({ kara: E.sgKara.checked }); });
   E.sgKN.addEventListener('click', function () { if (SG.kstr !== 'n') sgChange({ kstr: 'n' }); });
   E.sgKS.addEventListener('click', function () { if (SG.kstr !== 's') sgChange({ kstr: 's' }); });
+  E.sgKB.addEventListener('click', function () { if (SG.kstr !== 'b') sgChange({ kstr: 'b' }); });
   E.sgKey.addEventListener('change', function () { sgChange({ key: +E.sgKey.value }); });
   E.sgKCancel.addEventListener('click', function () { if (G.kBusy) G.kBusy.cancel = true; });
   E.sgKaraTry.addEventListener('click', sgFilePrevToggle);
