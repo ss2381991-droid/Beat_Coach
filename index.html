@@ -1080,7 +1080,7 @@ body.plfs-on { overflow: hidden; }
 
   <div class="pane" id="paneGuide" role="tabpanel" aria-labelledby="tabGuide" hidden>
     <section class="case" aria-label="User guide">
-      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v28</span></div>
+      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v29</span></div>
       <span class="lab" id="gLangLabel">Language</span>
       <div class="seg" role="group" aria-labelledby="gLangLabel">
         <button type="button" id="gEn" aria-pressed="true">English</button>
@@ -1301,6 +1301,17 @@ body.plfs-on { overflow: hidden; }
       <p class="status" id="phStatus" role="status" aria-live="polite">Type or pick a phrase, press Check my phrase, then sing it once at your own pace.</p>
       <dl class="kpis" id="phOut" hidden></dl>
       <div class="row"><button type="button" class="mini main" id="phBtn">Check my phrase</button></div>
+    </section>
+
+    <section class="sheet" aria-label="Voice check">
+      <div class="sectionhead"><h2>Voice check</h2><span class="pill">breath and tone</span></div>
+      <p class="note">Sing one steady “aa” on any comfortable note for as long as you can, in one breath. Stand or sit tall and keep the phone about a hand's length from your mouth.</p>
+      <div class="meter" aria-hidden="true"><i id="vqMeter"></i></div>
+      <p class="status" id="vqStatus" role="status" aria-live="polite">Press Check my voice, then sing “aa” and hold it until your breath runs out.</p>
+      <dl class="kpis" id="vqOut" hidden></dl>
+      <p class="note" id="vqTips" hidden></p>
+      <p class="note">These are estimates from a phone microphone. Different phones and rooms read differently, so compare your own checks over time rather than against a standard. This is not a medical test.</p>
+      <div class="row"><button type="button" class="mini main" id="vqBtn">Check my voice</button></div>
     </section>
 
     <section class="sheet" id="pTakesBox" aria-label="My singing recordings" hidden>
@@ -2216,9 +2227,13 @@ function buildTeacherReport(hist, o) {
   if (hw.length) { const v = hw.filter(r => r.vib).length; L.push('Held notes: ' + hw.length + ' attempt' + (hw.length === 1 ? '' : 's') + ', typical spread ±' + avg(hw, r => r.sd) + ' cents' + (v ? '; vibrato heard in ' + v : '') + '.'); }
   const pw = hist.filter(r => r.kind === 'play' && inWeek(r));
   if (pw.length) L.push('Playing with my voice: ' + pw.length + ' recording' + (pw.length === 1 ? '' : 's') + ', ' + fmtMin(pw.reduce((x, r) => x + (r.sec || 0), 0)) + ' in all.');
+  const phw = hist.filter(r => r.kind === 'phrase' && inWeek(r));
+  if (phw.length) L.push('Phrase check: ' + phw.length + ' attempt' + (phw.length === 1 ? '' : 's') + ', ' + avg(phw, r => r.pct) + '% of swaras right and in tune on average, ' + phw.filter(r => r.ord).length + ' with every swara in order.');
+  const vw = hist.filter(r => r.kind === 'voice' && inWeek(r));
+  if (vw.length) { const lv = vw[vw.length - 1]; L.push('Voice check: ' + vw.length + ' check' + (vw.length === 1 ? '' : 's') + '. Latest: held a note ' + Math.round(lv.mpt) + ' s, loudness varied by ' + (Math.round(lv.loudSd * 10) / 10) + ' dB' + (lv.hnr !== null && lv.hnr !== undefined ? ', clarity ' + Math.round(lv.hnr) + ' dB' : '') + '. Phone-microphone estimates: compare week to week, not to a standard.'); }
   const wk2 = weakSwaras(hist, now, 14);
   if (wk2.length) L.push('Swaras to work on: ' + wk2.map(w => SARGAM_SHORT[w.off % 12 === 0 ? 0 : w.off % 12] + ' is usually ' + (w.mean > 0 ? 'sharp' : 'flat') + ' by about ' + Math.abs(Math.round(w.mean)) + ' cents').join('; ') + '.');
-  if (L.length <= 4 && !tw.length && !dw.length && !aw.length && !hw.length && !pw.length) L.push('No sessions recorded this week yet.');
+  if (L.length <= 4 && !tw.length && !dw.length && !aw.length && !hw.length && !pw.length && !phw.length && !vw.length) L.push('No sessions recorded this week yet.');
   L.push('');
   L.push('Made with SyncVox. Measured by the phone microphone, so treat it as a guide.');
   return L.join('\n');
@@ -2535,6 +2550,55 @@ function wavParts(L, R, sr) {
   h.setUint32(24, sr, true); h.setUint32(28, sr * 4, true); h.setUint16(32, 4, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, bytes, true);
   for (i0 = 0; i0 < n; i0 += CH) { var e = Math.min(n, i0 + CH), c = new Int16Array((e - i0) * 2); for (i = i0, o = 0; i < e; i++) { c[o++] = L[i]; c[o++] = R[i]; } parts.push(c.buffer); }
   return parts;
+}
+
+/* ---------- voice check: breath, steadiness, air in the voice, brightness (indicative, measured through a phone microphone) ---------- */
+/* How periodic one frame is, as a harmonics-to-noise ratio in dB (about 30+ for a clean tone, about 10 for a tone with as much noise as signal energy at a ratio of 10). */
+function hnrOf(buf, sr, f0) {
+  const T = Math.round(sr / f0); if (!(f0 > 0) || T < 20 || T * 2 > buf.length) return null;
+  let best = -1;
+  for (let L = T - 2; L <= T + 2; L++) {
+    let xy = 0, xx = 0, yy = 0; const n = buf.length - L;
+    for (let i = 0; i < n; i++) { const a = buf[i], b = buf[i + L]; xy += a * b; xx += a * a; yy += b * b; }
+    const r = xy / Math.sqrt(xx * yy + 1e-12); if (r > best) best = r;
+  }
+  if (best <= 0) return -5;
+  best = Math.min(best, 0.9999);
+  return Math.max(-5, Math.min(40, 10 * Math.log10(best / (1 - best))));
+}
+/* spec: dB values per FFT bin as returned by an AnalyserNode. Returns the energy in a band, as power. */
+function bandPower(spec, sr, fftSize, f1, f2) {
+  const hz = sr / fftSize; let p = 0;
+  for (let i = Math.max(1, Math.floor(f1 / hz)); i <= Math.min(spec.length - 1, Math.ceil(f2 / hz)); i++) p += Math.pow(10, spec[i] / 10);
+  return p;
+}
+/* Alpha ratio: energy from 1 to 5 kHz against energy from 50 Hz to 1 kHz, in dB. Higher means a brighter, more carrying sound. */
+function alphaRatio(spec, sr, fftSize) {
+  const lo = bandPower(spec, sr, fftSize, 50, 1000), hi = bandPower(spec, sr, fftSize, 1000, 5000);
+  return 10 * Math.log10((hi + 1e-20) / (lo + 1e-20));
+}
+/* frames: [{t, rms, f0, hnr, alpha}] taken while the voice was heard. Summarises the longest steady stretch. */
+function summarizeVoice(frames) {
+  const GAP = 0.25, runs = []; let cur = null;
+  for (const f of frames) {
+    if (cur && f.t - cur.end <= GAP) { cur.fr.push(f); cur.end = f.t; } else { cur = { start: f.t, end: f.t, fr: [f] }; runs.push(cur); }
+  }
+  if (!runs.length) return null;
+  runs.sort((a, b) => (b.end - b.start) - (a.end - a.start));
+  const m = runs[0], mpt = m.end - m.start + 0.03;
+  let fr = m.fr; if (mpt > 2.5) fr = fr.filter(f => f.t >= m.start + 0.4 && f.t <= m.end - 0.3);
+  if (fr.length < 5) fr = m.fr;
+  const med = a => medianOf(a), db = fr.map(f => 20 * Math.log10(Math.max(1e-5, f.rms)));
+  const hn = fr.filter(f => f.hnr !== null && f.hnr !== undefined).map(f => f.hnr), al = fr.filter(f => isFinite(f.alpha)).map(f => f.alpha);
+  const pf = fr.filter(f => f.f0 > 0), fm = pf.length ? med(pf.map(f => f.f0)) : 0, cents = fm ? pf.map(f => 1200 * Math.log2(f.f0 / fm)).filter(c => Math.abs(c) <= 300) : [];  /* octave slips of the pitch finder are left out */
+  const out = { pitched: fr.length ? pf.length / fr.length : 0, mpt: mpt, hnr: hn.length ? med(hn) : null, alpha: al.length ? med(al) : null, loudSd: stdev(db), pitchSd: stdev(cents), frames: fr.length };
+  out.labels = {
+    breath: mpt < 8 ? 'short' : mpt < 15 ? 'average' : 'strong',
+    steady: out.loudSd < 1.5 ? 'steady' : out.loudSd < 3 ? 'slightly uneven' : 'uneven',
+    air: out.hnr === null ? null : out.hnr >= 17 ? 'clear' : out.hnr >= 11 ? 'a little air' : 'breathy',
+    bright: out.alpha === null ? null : out.alpha < -18 ? 'warm' : out.alpha <= -8 ? 'balanced' : 'bright'
+  };
+  return out;
 }
 
 /* ---------- guided path: units and lessons, each finished by a real result from practice ---------- */
@@ -4062,7 +4126,7 @@ function lessonStatus(hist, prog, done) {
           X('**Drills you already passed count.** If you passed a drill before, its lesson is already marked done.', '**पहले पास किए ड्रिल गिने जाते हैं।** अगर आपने पहले कोई ड्रिल पास किया है तो उसका पाठ पहले से पूरा दिखेगा।'),
           X('**Language.** The path has its own English and हिन्दी buttons. They also change the Guide.', '**भाषा।** रास्ते में अपने English और हिन्दी बटन हैं। ये गाइड की भाषा भी बदलते हैं।')] }],
       tip: X('The lessons use the same practice you already have, so your results also appear in Progress and in the teacher report.', 'पाठ वही अभ्यास इस्तेमाल करते हैं जो आपके पास पहले से है, इसलिए आपके नतीजे Progress और गुरु की रिपोर्ट में भी दिखते हैं।') },
-    { id: 'raag', t: X('Raags and Phrase check', 'राग और Phrase check'),
+    { id: 'raag', t: X('Raags, Phrase check and Voice check', 'राग, Phrase check और Voice check'),
       p: X('Twenty-four raags show their details when you pick them in the Pitch tab: aroha, avroha, vadi, samvadi, thaat and time of day. The details were compiled by the author of this app from standard references and have not been checked by a teacher, so confirm them with yours.',
            'Pitch टैब में चौबीस राग चुनने पर अपनी जानकारी दिखाते हैं: आरोह, अवरोह, वादी, संवादी, थाट और समय। यह जानकारी इस ऐप के लेखक ने मानक स्रोतों से इकट्ठा की है और किसी गुरु से जाँची नहीं गई है, इसलिए अपने गुरु से पक्का कर लें।'),
       blocks: [
@@ -4073,7 +4137,12 @@ function lessonStatus(hist, prog, done) {
           X('**Write a phrase.** Type swaras such as Ni Re Ga Ma^ Pa. Add ♭ for komal and ^ for tivra Ma. Letters work too: S r R g G M m P d D n N, where a small letter is komal and m is tivra Ma. Octaves are ignored.', '**समूह लिखें।** स्वर लिखें, जैसे Ni Re Ga Ma^ Pa। कोमल के लिए ♭ और तीव्र म के लिए ^ लगाएँ। अक्षर भी चलते हैं: S r R g G M m P d D n N, जहाँ छोटा अक्षर कोमल है और m तीव्र म है। सप्तक नहीं देखा जाता।'),
           X('**Aroha, Avroha, Hear it.** Aroha and Avroha fill in the chosen raag’s line. Hear it plays the phrase so you can listen first.', '**Aroha, Avroha, Hear it।** Aroha और Avroha चुने हुए राग की चाल भर देते हैं। Hear it समूह बजाता है ताकि आप पहले सुन सकें।'),
           X('**Check my phrase.** Press it and sing the phrase once, at your own pace. The app listens for the notes you held, in order, and stops after a short silence.', '**Check my phrase।** इसे दबाएँ और समूह एक बार अपनी गति से गाएँ। ऐप आपके ठहराए हुए स्वर क्रम से सुनता है और थोड़ी चुप्पी के बाद रुक जाता है।'),
-          X('**The result.** A chip is green if you sang that swara in order and in tune, red if it was the right swara but out of tune, and dashed if it was missed. A swara you sang that is not in the phrase counts as an extra note and does not lower your score. A quick slide between notes is not counted as a note.', '**परिणाम।** चिप हरा है अगर वह स्वर क्रम में और सुर में गाया, लाल अगर स्वर सही पर सुर से हटकर, और बिंदीदार किनारे वाला अगर छूट गया। जो स्वर समूह में नहीं था वह अतिरिक्त स्वर गिना जाता है और अंक नहीं घटाता। स्वरों के बीच की तेज़ मीड़ को स्वर नहीं गिना जाता।')] }],
+          X('**The result.** A chip is green if you sang that swara in order and in tune, red if it was the right swara but out of tune, and dashed if it was missed. A swara you sang that is not in the phrase counts as an extra note and does not lower your score. A quick slide between notes is not counted as a note.', '**परिणाम।** चिप हरा है अगर वह स्वर क्रम में और सुर में गाया, लाल अगर स्वर सही पर सुर से हटकर, और बिंदीदार किनारे वाला अगर छूट गया। जो स्वर समूह में नहीं था वह अतिरिक्त स्वर गिना जाता है और अंक नहीं घटाता। स्वरों के बीच की तेज़ मीड़ को स्वर नहीं गिना जाता।')] },
+        { h: X('Voice check', 'Voice check (आवाज़ की जाँच)'), steps: [
+          X('**Sing one long “aa”.** In the Pitch tab, press **Check my voice**, take a full breath and sing a steady “aa” on any comfortable note until your breath runs out. It stops after a short silence.', '**एक लंबा “आ” गाएँ।** Pitch टैब में **Check my voice** दबाएँ, पूरी साँस लें और किसी भी आरामदायक स्वर पर साँस ख़त्म होने तक एक सधा हुआ “आ” गाएँ। थोड़ी चुप्पी के बाद यह रुक जाता है।'),
+          X('**Breath** is how many seconds you held the note: under 8 is short, 8 to 15 average, 15 or more strong.', '**Breath** यानी आपने स्वर कितने सेकंड रोका: 8 से कम कम, 8 से 15 औसत, 15 या अधिक अच्छा।'),
+          X('**Steadiness** is how much your loudness wobbled. **Air in the voice** compares the clear tone with hiss and air. **Tone** compares the bright high sound with the low warm sound.', '**Steadiness** बताती है कि आपकी आवाज़ की तेज़ी कितनी डगमगाई। **Air in the voice** साफ़ स्वर की तुलना हवा की सरसराहट से करता है। **Tone** चमकदार ऊँची आवाज़ की तुलना गर्म नीची आवाज़ से करता है।'),
+          X('**Read it as a guide.** These are estimates from a phone microphone, and phones and rooms differ. Compare your own checks from week to week. It is not a medical test, and a hoarse or sore voice is a reason to see a doctor, not an app.', '**इसे मार्गदर्शन मानें।** ये फ़ोन माइक्रोफ़ोन के अनुमान हैं, और फ़ोन व कमरे अलग होते हैं। अपनी ही जाँचों की हफ़्ते-दर-हफ़्ते तुलना करें। यह चिकित्सा जाँच नहीं है; आवाज़ भारी या दर्द वाली हो तो डॉक्टर से मिलें।')] }],
       tip: X('Phrase check hears each swara you hold for about a fifth of a second or longer. Sing each one clearly and keep a held swara steady.', 'Phrase check हर उस स्वर को सुनता है जिसे आप लगभग एक सेकंड के पाँचवें भाग या अधिक ठहराते हैं। हर स्वर साफ़ गाएँ और ठहरे हुए स्वर को स्थिर रखें।') },
     { id: 'record', t: X('Recording your singing', 'अपनी गायकी रिकॉर्ड करना'),
       p: X('Both Timing and Pitch can record your voice. Recordings are stored inside this browser on your phone and are never uploaded.',
@@ -4547,7 +4616,7 @@ function lessonStatus(hist, prog, done) {
   function stopListening() {
     if (!P.running) return;
     P.running = false; cancelAnimationFrame(P.raf);
-    alkCancel(''); phCancel(''); pRecStop();
+    alkCancel(''); phCancel(''); vqCancel(''); pRecStop();
     var psec = Math.round((Date.now() - (P.t0ms || Date.now())) / 1000 - (P.logged || 0));
     if (psec >= 20) logHist({ kind: 'pitch', sec: psec });
     try { if (P.src) P.src.disconnect(); } catch (e) {}
@@ -4622,9 +4691,10 @@ function lessonStatus(hist, prog, done) {
     if (rms > Math.max(0.01, P.floor * 3.5)) {
       var pr = yin(buf, sr, 65, 1100);
       if (pr && pr.prob >= 0.82) voiced = handleVoice(t, pMidi(pr.hz));
+      if (P.vq) vqFrame(t, rms, pr && pr.prob >= 0.5 ? pr.hz : 0, buf, sr);
     }
     if (!voiced && t - P.lastVoiced > 0.25 && P.last) { P.last = null; P.lastM = null; P.sm1.reset(); P.sm2.reset(); clearReadout(); }
-    holdTick(now); detectTick(now); alkTick(now); phTick(now);
+    holdTick(now); detectTick(now); alkTick(now); phTick(now); vqTick(now);
     drawRibbon();
   }
 
@@ -6741,6 +6811,66 @@ function lessonStatus(hist, prog, done) {
     logHist({ kind: 'phrase', sec: secs, pct: res.pct, n: res.n, ord: res.inOrder, raag: thaatById(P.thaat).name.split(' (')[0] });
   }
 
+  /* ---------- voice check ---------- */
+  var VQ_LAB = { short: 'Short', average: 'Average', strong: 'Strong', steady: 'Steady', 'slightly uneven': 'Slightly uneven', uneven: 'Uneven', clear: 'Clear', 'a little air': 'A little airy', breathy: 'Breathy', warm: 'Warm', balanced: 'Balanced', bright: 'Bright' };
+  function vqUi(on) { E.vqBtn.textContent = on ? 'Cancel' : 'Check my voice'; if (!on) E.vqMeter.style.width = '0%'; }
+  async function vqStart() {
+    if (P.vq) { vqCancel('Cancelled.'); return; }
+    if (!P.running) await startPitch();
+    if (!P.running) return;
+    P.hold = null; P.detect = null; holdUi(false); alkCancel(''); phCancel('');
+    var now = P.ctx.currentTime;
+    P.vq = { frames: [], t0: now, started: 0, lastV: 0, end: now + 34, spec: new Float32Array(P.analyser.frequencyBinCount) };
+    E.vqOut.hidden = true; E.vqTips.hidden = true; vqUi(true);
+    E.vqStatus.textContent = 'Listening. Take a full breath and sing “aa” steadily until you run out.';
+  }
+  function vqFrame(t, rms, hz, buf, sr) {
+    var V = P.vq; if (!V) return;
+    P.analyser.getFloatFrequencyData(V.spec);
+    if (hz > 0) V.f0 = hz;
+    V.frames.push({ t: t, rms: rms, f0: hz > 0 ? hz : null, hnr: V.f0 ? hnrOf(buf, sr, V.f0) : null, alpha: alphaRatio(V.spec, sr, P.analyser.fftSize) });
+    if (!V.started) V.started = P.now;
+    V.lastV = P.now;
+    var sec = Math.max(0, P.now - V.started);
+    E.vqStatus.textContent = 'Hold it… ' + sec.toFixed(1) + ' s';
+    E.vqMeter.style.width = clamp(sec / 20 * 100, 0, 100) + '%';
+  }
+  function vqTick(now) {
+    var V = P.vq; if (!V) return;
+    if (V.started && now - V.lastV > 0.8) vqFinish();
+    else if (!V.started && now - V.t0 > 12) vqCancel('No steady voice was heard. Move closer to the microphone and sing a clear “aa”. A very airy or whispered sound cannot be measured.');
+    else if (now > V.end) vqFinish();
+  }
+  function vqCancel(msg) {
+    if (!P.vq) return; P.vq = null; vqUi(false);
+    if (msg) E.vqStatus.textContent = msg;
+  }
+  function vqTips(r) {
+    var L = r.labels, a = [];
+    if (L.breath === 'short') a.push('Breath: try slow, quiet breaths in through the nose, then a long soft “sss” out for 20 seconds. Build up a second or two at a time.');
+    if (L.steady !== 'steady') a.push('Steadiness: keep the same gentle push of air from start to finish. Sing a little softer and keep your ribs wide as the breath runs out.');
+    if (L.air === 'breathy') a.push('Air in the voice: some air is escaping between the notes. Try a softer, lighter start (not a push), and hum “mm” into “aa”.');
+    if (L.bright === 'warm') a.push('Tone: a very warm sound can mean a darker, held-back voice. Think of a smile and a lifted soft palate, as if starting a yawn.');
+    if (L.bright === 'bright') a.push('Tone: a very bright sound can feel sharp. Round the “aa” a little, as if you were about to say “aw”.');
+    if (!a.length) a.push('All four areas look good for a phone microphone. Check again on another day to see how it changes.');
+    return a.join(' ');
+  }
+  function vqFinish() {
+    var V = P.vq; P.vq = null; vqUi(false);
+    var r = summarizeVoice(V.frames);
+    if (r && r.pitched < 0.5) { E.vqStatus.textContent = 'No steady voice was heard, only sound without a clear pitch. Sing a clear “aa” close to the microphone. A whisper or very airy sound cannot be measured.'; return; }
+    if (!r || r.mpt < 2) { E.vqStatus.textContent = 'That was too short to measure (under 2 seconds). Take a deep breath and hold “aa” longer.'; return; }
+    E.vqStatus.textContent = 'Done. You held it for ' + r.mpt.toFixed(1) + ' seconds.';
+    var o = E.vqOut; o.textContent = '';
+    o.appendChild(kpi('Breath', r.mpt.toFixed(1) + ' s', VQ_LAB[r.labels.breath] + ' (under 8 s short, 15 s or more strong)'));
+    o.appendChild(kpi('Steadiness', VQ_LAB[r.labels.steady], 'loudness varied by ' + r.loudSd.toFixed(1) + ' dB, pitch by ±' + Math.round(r.pitchSd) + ' cents'));
+    if (r.labels.air) o.appendChild(kpi('Air in the voice', VQ_LAB[r.labels.air], 'clarity ' + Math.round(r.hnr) + ' dB'));
+    if (r.labels.bright) o.appendChild(kpi('Tone', VQ_LAB[r.labels.bright], 'brightness ' + Math.round(r.alpha) + ' dB'));
+    o.hidden = false; E.vqTips.textContent = vqTips(r); E.vqTips.hidden = false;
+    P.logged += r.mpt;
+    logHist({ kind: 'voice', sec: r.mpt, mpt: Math.round(r.mpt * 10) / 10, hnr: r.hnr === null ? null : Math.round(r.hnr * 10) / 10, alpha: r.alpha === null ? null : Math.round(r.alpha * 10) / 10, loudSd: Math.round(r.loudSd * 100) / 100, sd: Math.round(r.pitchSd) });
+  }
+
   /* ---------- guided path ---------- */
   var LRN_KEY = 'syncvox.learn.v1', LRN = { done: {} }, lrToastT = 0;
   try { var lj = JSON.parse(localStorage.getItem(LRN_KEY) || '{}'); if (lj && lj.done && typeof lj.done === 'object') LRN.done = lj.done; } catch (e) {}
@@ -6890,6 +7020,7 @@ function lessonStatus(hist, prog, done) {
   E.lrEn.addEventListener('click', function () { setGuideLang('en'); renderLearn(); });
   E.lrHi.addEventListener('click', function () { setGuideLang('hi'); renderLearn(); });
   E.phBtn.addEventListener('click', phStart);
+  E.vqBtn.addEventListener('click', vqStart);
   E.phHear.addEventListener('click', phHear);
   E.phAro.addEventListener('click', function () { phLine('aroha'); });
   E.phAva.addEventListener('click', function () { phLine('avroha'); });
