@@ -1080,7 +1080,7 @@ body.plfs-on { overflow: hidden; }
 
   <div class="pane" id="paneGuide" role="tabpanel" aria-labelledby="tabGuide" hidden>
     <section class="case" aria-label="User guide">
-      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v30</span></div>
+      <div class="sectionhead"><h2>User guide</h2><span class="pill" id="gVer">v31</span></div>
       <span class="lab" id="gLangLabel">Language</span>
       <div class="seg" role="group" aria-labelledby="gLangLabel">
         <button type="button" id="gEn" aria-pressed="true">English</button>
@@ -1312,6 +1312,21 @@ body.plfs-on { overflow: hidden; }
       <p class="note" id="vqTips" hidden></p>
       <p class="note">These are estimates from a phone microphone. Different phones and rooms read differently, so compare your own checks over time rather than against a standard. This is not a medical test.</p>
       <div class="row"><button type="button" class="mini main" id="vqBtn">Check my voice</button></div>
+    </section>
+
+    <section class="sheet" aria-label="Duet">
+      <div class="sectionhead"><h2>Duet</h2><span class="pill">sing with a recording</span></div>
+      <p class="note">Sing along with one of your recordings, or with a file a friend sent you, and save the two together. Wear headphones, or the recording will leak into the microphone.</p>
+      <div class="field"><label class="lab" for="duSel">Sing along with</label><select class="select" id="duSel"></select></div>
+      <div class="row"><button type="button" class="mini" id="duFileBtn">Use a file from my phone</button><input type="file" id="duFile" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac,.webm" hidden></div>
+      <p class="status" id="duStatus" role="status" aria-live="polite">Pick a recording, then press Sing along.</p>
+      <div id="duResult" hidden>
+        <audio id="duPrev" controls preload="metadata" style="width:100%"></audio>
+        <p class="note" id="duNudgeLab"></p>
+        <div class="row"><button type="button" class="mini" id="duEarly">My voice earlier</button><button type="button" class="mini" id="duLate">My voice later</button></div>
+        <div class="row"><button type="button" class="mini main" id="duSave">Save this duet</button><button type="button" class="mini" id="duShare" hidden>Share</button></div>
+      </div>
+      <div class="row"><button type="button" class="mini main" id="duBtn">Sing along</button></div>
     </section>
 
     <section class="sheet" id="pTakesBox" aria-label="My singing recordings" hidden>
@@ -2628,6 +2643,28 @@ function summarizeVoice(frames) {
   return out;
 }
 
+/* ---------- duet: mix a saved recording with a new voice ---------- */
+/* back and voice are mono Float32Arrays at the same sample rate. The voice was recorded late by shiftSec (the delay between hearing the
+   recording and the microphone hearing you sing), so voice sample j is placed at mix position j - shiftSec*sr. A negative shift moves the voice later. */
+function mixDuet(back, voice, sr, shiftSec, o) {
+  o = o || {}; const bg = o.backGain === undefined ? 0.7 : o.backGain, vg = o.voiceGain === undefined ? 1 : o.voiceGain;
+  const sh = Math.round(shiftSec * sr), n = Math.max(back.length, voice.length - sh, 1), out = new Float32Array(n);
+  for (let i = 0; i < back.length; i++) out[i] = bg * back[i];
+  for (let j = 0; j < voice.length; j++) { const i = j - sh; if (i >= 0 && i < n) out[i] += vg * voice[j]; }
+  let pk = 0; for (let i = 0; i < n; i++) { const a = Math.abs(out[i]); if (a > pk) pk = a; }
+  if (pk > 0.98) { const k = 0.98 / pk; for (let i = 0; i < n; i++) out[i] *= k; }
+  return out;
+}
+/* A mono 16-bit WAV file as a list of parts for new Blob(parts). */
+function wavMonoParts(x, sr) {
+  const n = x.length, h = new DataView(new ArrayBuffer(44)), w = (p, s) => { for (let i = 0; i < s.length; i++) h.setUint8(p + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); h.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+  h.setUint32(24, sr, true); h.setUint32(28, sr * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, n * 2, true);
+  const parts = [h.buffer], CH = 1 << 16;
+  for (let i0 = 0; i0 < n; i0 += CH) { const e = Math.min(n, i0 + CH), c = new Int16Array(e - i0); for (let i = i0; i < e; i++) { const v = Math.round(x[i] * 32767); c[i - i0] = v > 32767 ? 32767 : v < -32768 ? -32768 : v; } parts.push(c.buffer); }
+  return parts;
+}
+
 /* ---------- guided path: units and lessons, each finished by a real result from practice ---------- */
 const LX = (en, hi) => ({ en: en, hi: hi });
 const LESSON_UNITS = [
@@ -3542,6 +3579,7 @@ function lessonStatus(hist, prog, done) {
     P.urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); P.urls = [];
     var shown = 0, pshown = 0, sshown = 0, plshown = 0;
     list.sort(function (a, b) { return b.createdAt - a.createdAt; });
+    duFill(list);
     list.forEach(function (t) {
       if (t.status !== 'done' || !t.blob) return;
       if (t.play) { plshown++; E.plTakes.appendChild(playTakeItem(t)); return; }
@@ -3555,7 +3593,7 @@ function lessonStatus(hist, prog, done) {
       var row = el('div', 'row'); row.style.marginTop = '0';
       var open = el('button', 'mini main', 'Open report'); open.type = 'button'; open.addEventListener('click', function () { resetReport(); renderReport(t); });
       var dl = el('button', 'mini', 'Save to my phone'); dl.type = 'button'; dl.addEventListener('click', function () { downloadTake(t); });
-      row.appendChild(open); row.appendChild(dl);
+      row.appendChild(open); row.appendChild(dl); addShare(row, t);
       if (!t.kept) { var kp = el('button', 'mini', 'Keep'); kp.type = 'button'; kp.addEventListener('click', function () { keepTake(t); }); row.appendChild(kp); }
       var del = el('button', 'mini warn', 'Delete'); del.type = 'button'; del.addEventListener('click', function () { deleteTake(t); }); row.appendChild(del);
       li.appendChild(row);
@@ -4180,7 +4218,11 @@ function lessonStatus(hist, prog, done) {
         X('**Player.** Press Play to listen. The newest recording opens with the player ready.', '**प्लेयर.** सुनने के लिए Play दबाएँ। सबसे नई रिकॉर्डिंग प्लेयर के साथ खुलती है।'),
         X('**Save to my phone** puts a copy in your Downloads folder.', '**Save to my phone** आपके Downloads फ़ोल्डर में एक कॉपी रखता है।'),
         X('**Keep** stores it on this device for good. Recordings you do not keep are deleted after 24 hours.', '**Keep** इसे इस डिवाइस पर हमेशा के लिए रखता है। जो रिकॉर्डिंग Keep नहीं की जाती, वह 24 घंटे बाद हट जाती है।'),
-        X('**Delete** removes it from the device.', '**Delete** इसे डिवाइस से हटा देता है।')] }],
+        X('**Delete** removes it from the device.', '**Delete** इसे डिवाइस से हटा देता है।')] },
+        { h: X('Share and duet', 'Share और duet (साथ गाना)'), steps: [
+          X('**Share.** If your phone allows it, a **Share** button appears on each recording. It sends the audio file through WhatsApp, email or any app you choose. Nothing is uploaded by SyncVox.', '**Share.** फ़ोन अनुमति दे तो हर रिकॉर्डिंग पर **Share** बटन दिखता है। यह ऑडियो फ़ाइल WhatsApp, ईमेल या आपकी चुनी किसी ऐप से भेजता है। SyncVox कुछ भी अपलोड नहीं करता।'),
+          X('**Duet.** In the Pitch screen, open **Duet**. Choose one of your recordings, or press **Use a file from my phone** to pick a file a friend sent you. Wear headphones, then press **Sing along** and sing with it.', '**Duet.** Pitch स्क्रीन पर **Duet** खोलें। अपनी कोई रिकॉर्डिंग चुनें, या **Use a file from my phone** दबाकर किसी दोस्त की भेजी फ़ाइल चुनें। हेडफ़ोन लगाएँ, **Sing along** दबाएँ और साथ में गाएँ।'),
+          X('**Fix the timing, then save.** Listen to the mix. Phones add a small delay, so use **My voice earlier** or **My voice later** until you sit with the recording. **Save this duet** puts it in My recordings, and you can send it back to your friend with Share.', '**समय ठीक करें, फिर सेव करें।** मिक्स सुनें। फ़ोन थोड़ी देरी जोड़ते हैं, इसलिए **My voice earlier** या **My voice later** से तब तक खिसकाएँ जब तक आपकी आवाज़ रिकॉर्डिंग के साथ न बैठ जाए। **Save this duet** इसे My recordings में रखता है, और Share से आप इसे दोस्त को वापस भेज सकते हैं।')] }],
       tip: X('If the browser has storage switched off (some private windows), recording is unavailable and the switch is greyed out.', 'यदि ब्राउज़र में स्टोरेज बंद है (कुछ प्राइवेट विंडो में), तो रिकॉर्डिंग उपलब्ध नहीं होती और स्विच धुँधला दिखता है।') },
 
     { id: 'song', t: X('Song practice', 'गाने का अभ्यास'),
@@ -4619,6 +4661,7 @@ function lessonStatus(hist, prog, done) {
   /* listening */
   async function startPitch() {
     if (P.running) return;
+    if (DU && DU.run) duStop(true);
     if (S.running) { if (S.drill) cancelDrill(); else stop(); }
     stopTuner();
     var c = ensurePCtx();
@@ -4873,13 +4916,13 @@ function lessonStatus(hist, prog, done) {
   function pitchTakeItem(t) {
     var li = el('li');
     li.appendChild(el('div', 'title', new Date(t.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })));
-    li.appendChild(el('div', 'meta', (t.kept ? 'Kept' : 'Not kept yet') + ' · ' + fmtClock(t.durationSec || 0) + ' · Sa ' + NOTE_NAMES[t.sa || 0] + ' · ' + thaatById(t.thaat).name.split(' (')[0] +
+    li.appendChild(el('div', 'meta', t.duet ? 'Duet · ' + (t.kept ? 'Kept' : 'Not kept yet') + ' · ' + fmtClock(t.durationSec || 0) : (t.kept ? 'Kept' : 'Not kept yet') + ' · ' + fmtClock(t.durationSec || 0) + ' · Sa ' + NOTE_NAMES[t.sa || 0] + ' · ' + thaatById(t.thaat).name.split(' (')[0] +
       (t.pctIn !== null && t.pctIn !== undefined ? ' · ' + t.pctIn + '% in tune' : '') + (t.range ? ' · ' + t.range[0] + ' to ' + t.range[1] : '')));
     var holder = el('div'); li.appendChild(holder);
     var row = el('div', 'row'); row.style.marginTop = '0';
     var play = el('button', 'mini main', 'Play'); play.type = 'button'; play.addEventListener('click', function () { mountPlayer(holder, t); play.hidden = true; });
     var dl = el('button', 'mini', 'Save to my phone'); dl.type = 'button'; dl.addEventListener('click', function () { downloadTake(t); });
-    row.appendChild(play); row.appendChild(dl);
+    row.appendChild(play); row.appendChild(dl); addShare(row, t);
     if (!t.kept) { var kp = el('button', 'mini', 'Keep'); kp.type = 'button'; kp.addEventListener('click', function () { keepTake(t); }); row.appendChild(kp); }
     var del = el('button', 'mini warn', 'Delete'); del.type = 'button'; del.addEventListener('click', function () { deleteTake(t); }); row.appendChild(del);
     li.appendChild(row);
@@ -5785,7 +5828,7 @@ function lessonStatus(hist, prog, done) {
     var row = el('div', 'row'); row.style.marginTop = '0';
     var play = el('button', 'mini main', 'Play'); play.type = 'button'; play.addEventListener('click', function () { mountPlayer(holder, t); play.hidden = true; });
     var dl = el('button', 'mini', 'Save to my phone'); dl.type = 'button'; dl.addEventListener('click', function () { downloadTake(t); });
-    row.appendChild(play); row.appendChild(dl);
+    row.appendChild(play); row.appendChild(dl); addShare(row, t);
     if (!t.kept) { var kp = el('button', 'mini', 'Keep'); kp.type = 'button'; kp.addEventListener('click', function () { keepTake(t); }); row.appendChild(kp); }
     var del = el('button', 'mini warn', 'Delete'); del.type = 'button'; del.addEventListener('click', function () { deleteTake(t); }); row.appendChild(del);
     li.appendChild(row);
@@ -6650,7 +6693,7 @@ function lessonStatus(hist, prog, done) {
     var row = el('div', 'row'); row.style.marginTop = '0';
     var play = el('button', 'mini main', 'Play'); play.type = 'button'; play.addEventListener('click', function () { mountPlayer(holder, t); play.hidden = true; });
     var dl = el('button', 'mini', 'Save to my phone'); dl.type = 'button'; dl.addEventListener('click', function () { downloadTake(t); });
-    row.appendChild(play); row.appendChild(dl);
+    row.appendChild(play); row.appendChild(dl); addShare(row, t);
     if ((t.durationSec || 0) <= 360) { var wv = el('button', 'mini', 'Save as WAV'); wv.type = 'button'; wv.addEventListener('click', function () { plWavSave(t, wv); }); row.appendChild(wv); }
     if (!t.kept) { var kp = el('button', 'mini', 'Keep'); kp.type = 'button'; kp.addEventListener('click', function () { keepTake(t); }); row.appendChild(kp); }
     var del = el('button', 'mini warn', 'Delete'); del.type = 'button'; del.addEventListener('click', function () { deleteTake(t); }); row.appendChild(del);
@@ -6746,6 +6789,7 @@ function lessonStatus(hist, prog, done) {
     if (name === 'practice') name = prac;
     var which = ['tuner', 'drills', 'pitch', 'song', 'prefs', 'progress', 'guide', 'play', 'learn'].indexOf(name) >= 0 ? name : 'beat';
     if (S.running && which !== curTab) { if (S.drill) cancelDrill(); else stop(); }
+    if (DU.run && which !== 'pitch') duStop(true);
     curTab = which;
     var isPrac = which === 'beat' || which === 'pitch' || which === 'song'; if (isPrac) prac = which;
     E.paneBeat.hidden = which !== 'beat'; E.paneDrills.hidden = which !== 'drills'; E.panePitch.hidden = which !== 'pitch'; E.paneSong.hidden = which !== 'song'; E.paneTune.hidden = which !== 'tuner'; E.paneSet.hidden = which !== 'prefs'; E.paneProg.hidden = which !== 'progress'; E.paneGuide.hidden = which !== 'guide'; E.panePlay.hidden = which !== 'play'; E.paneLearn.hidden = which !== 'learn';
@@ -6899,6 +6943,112 @@ function lessonStatus(hist, prog, done) {
     logHist({ kind: 'voice', sec: r.mpt, mpt: Math.round(r.mpt * 10) / 10, hnr: r.hnr === null ? null : Math.round(r.hnr * 10) / 10, alpha: r.alpha === null ? null : Math.round(r.alpha * 10) / 10, loudSd: Math.round(r.loudSd * 100) / 100, sd: Math.round(r.pitchSd) });
   }
 
+  /* ---------- sharing and duets ---------- */
+  function canShareBlob(blob, name) {
+    try { return !!(navigator.canShare && navigator.share && navigator.canShare({ files: [new File([blob], name, { type: blob.type || 'audio/webm' })] })); } catch (e) { return false; }
+  }
+  function addShare(row, t) {
+    if (!t || !t.blob || !canShareBlob(t.blob, takeName(t))) return;
+    var b = el('button', 'mini', 'Share'); b.type = 'button'; b.addEventListener('click', function () { shareTake(t); }); row.appendChild(b);
+  }
+  var DU = { run: false, file: null, fileName: '', takes: {}, back: null, voice: null, sr: 0, shift: 0, nudge: 0, blob: null, url: '', ctx: null, stream: null, node: null, src: null, chunks: [], started: false, endAt: 0, c0: 0, t0: 0 };
+  function duKind(t) { return t.duet ? 'Duet' : t.play ? 'Play' : t.song ? 'Song' : t.kind === 'pitch' ? 'Pitch' : 'Timing'; }
+  function duFill(list) {
+    var keep = E.duSel.value; E.duSel.textContent = ''; DU.takes = {};
+    if (DU.file) { var o0 = el('option', '', 'File: ' + DU.fileName); o0.value = 'file'; E.duSel.appendChild(o0); }
+    list.forEach(function (t) {
+      if (t.status !== 'done' || !t.blob) return; DU.takes[t.id] = t;
+      var o = el('option', '', new Date(t.createdAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + duKind(t) + ' · ' + fmtClock(t.durationSec || 0)); o.value = t.id; E.duSel.appendChild(o);
+    });
+    if (!E.duSel.options.length) { var o1 = el('option', '', 'No recordings yet: record one or use a file'); o1.value = ''; E.duSel.appendChild(o1); }
+    else if (keep && DU.takes[keep] || keep === 'file' && DU.file) E.duSel.value = keep;
+  }
+  function duUi(on) { E.duBtn.textContent = on ? 'Stop' : 'Sing along'; E.duSel.disabled = E.duFileBtn.disabled = on; }
+  function duMono(ab) {
+    var n = ab.length, out = new Float32Array(n), ch = ab.numberOfChannels, c, i;
+    for (c = 0; c < ch; c++) { var d = ab.getChannelData(c); for (i = 0; i < n; i++) out[i] += d[i] / ch; }
+    return out;
+  }
+  async function duStart() {
+    if (DU.run) { duStop(false); return; }
+    var val = E.duSel.value; if (!val) { E.duStatus.textContent = 'Pick a recording first, or use a file from your phone.'; return; }
+    var blob = val === 'file' ? DU.file : DU.takes[val] && DU.takes[val].blob; if (!blob) { E.duStatus.textContent = 'That recording could not be found.'; return; }
+    if (P.running) stopPitch(); if (S.running) { if (S.drill) cancelDrill(); else stop(); } stopTuner();
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) { E.duStatus.textContent = 'This browser does not support Web Audio.'; return; }
+    E.duStatus.textContent = 'Preparing…'; E.duResult.hidden = true; duUi(true); DU.run = true;
+    try {
+      DU.ctx = new AC(); try { await DU.ctx.resume(); } catch (e) {}
+      var ab = await new Promise(function (res, rej) { blob.arrayBuffer().then(function (buf) { var p = DU.ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); }, rej); });
+      if (!DU.run) return;
+      if (ab.duration > 360) throw new Error('long');
+      DU.sr = DU.ctx.sampleRate; DU.back = duMono(ab); DU.buf = ab;
+      DU.stream = await gum({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      if (!DU.run) { duCleanup(); return; }
+    } catch (err) {
+      var m = err && err.message === 'long' ? 'Duets work with recordings up to 6 minutes. This one is longer.' : err && err.name && /NotAllowed|NotFound|Security/.test(err.name) ? 'Singing along needs the microphone. ' + micReason(err) : 'This recording could not be read. Try a different one.';
+      duCleanup(); E.duStatus.textContent = m; return;
+    }
+    DU.chunks = []; DU.started = false; DU.src = DU.ctx.createMediaStreamSource(DU.stream);
+    DU.node = DU.ctx.createScriptProcessor(4096, 1, 1); var mute = DU.ctx.createGain(); mute.gain.value = 0;
+    DU.node.onaudioprocess = function (e) {
+      if (!DU.run) return;
+      var c = DU.ctx, d = e.inputBuffer.getChannelData(0);
+      if (!DU.started) {
+        DU.started = true; DU.c0 = c.currentTime - 4096 / c.sampleRate; DU.t0 = c.currentTime + 0.15;
+        var bs = c.createBufferSource(); bs.buffer = DU.buf; bs.connect(c.destination); bs.start(DU.t0); DU.bs = bs;
+        var inLat = S.cal > 0 ? S.cal / 1000 : 0.03;
+        DU.shift = clamp((DU.t0 - DU.c0) + (c.outputLatency || c.baseLatency || 0) + inLat, 0, 1.2);
+        DU.endAt = DU.t0 + DU.buf.duration + 0.6;
+      }
+      DU.chunks.push(new Float32Array(d));
+      var el_ = Math.max(0, c.currentTime - DU.t0);
+      E.duStatus.textContent = 'Singing along… ' + fmtClock(el_) + ' of ' + fmtClock(DU.buf.duration);
+      if (c.currentTime > DU.endAt) setTimeout(function () { if (DU.run) duStop(false); }, 0);
+    };
+    DU.src.connect(DU.node); DU.node.connect(mute); mute.connect(DU.ctx.destination);
+    E.duStatus.textContent = 'Starting…';
+  }
+  function duCleanup() {
+    try { if (DU.bs) DU.bs.stop(); } catch (e) {}
+    try { if (DU.node) { DU.node.onaudioprocess = null; DU.node.disconnect(); } if (DU.src) DU.src.disconnect(); } catch (e) {}
+    if (DU.stream) DU.stream.getTracks().forEach(function (t) { t.stop(); });
+    try { if (DU.ctx) DU.ctx.close(); } catch (e) {}
+    DU.bs = null; DU.node = null; DU.src = null; DU.stream = null; DU.ctx = null; DU.run = false; duUi(false);
+  }
+  function duStop(cancel) {
+    var had = DU.run && DU.started, chunks = DU.chunks; DU.chunks = [];
+    duCleanup();
+    if (cancel || !had) { E.duStatus.textContent = cancel ? 'Cancelled.' : 'Nothing was recorded.'; return; }
+    var n = 0, i; chunks.forEach(function (c) { n += c.length; });
+    var v = new Float32Array(n), o = 0; chunks.forEach(function (c) { v.set(c, o); o += c.length; });
+    if (n < DU.sr * 2) { E.duStatus.textContent = 'That was too short. Try again and sing along for longer.'; return; }
+    DU.voice = v; DU.nudge = 0; E.duResult.hidden = false; duRender(); E.duShare.hidden = !canShareBlob(DU.blob, 'syncvox-duet.wav');
+    E.duStatus.textContent = 'Listen to the mix. If your voice sounds early or late, use the buttons to move it, then save.';
+  }
+  function duRender() {
+    if (!DU.back || !DU.voice) return;
+    var mix = mixDuet(DU.back, DU.voice, DU.sr, DU.shift - DU.nudge);
+    if (DU.url) { try { URL.revokeObjectURL(DU.url); } catch (e) {} }
+    DU.blob = new Blob(wavMonoParts(mix, DU.sr), { type: 'audio/wav' }); DU.url = URL.createObjectURL(DU.blob); E.duPrev.src = DU.url;
+    var ms = Math.round(DU.nudge * 1000);
+    E.duNudgeLab.textContent = 'Voice timing: ' + (ms > 0 ? '+' : '') + ms + ' ms' + (ms > 0 ? ' (later)' : ms < 0 ? ' (earlier)' : ' (as measured)') + '. Move it in small steps until your voice sits with the recording.';
+    DU.dur = mix.length / DU.sr;
+  }
+  function duNudge(d) { if (!DU.voice) return; DU.nudge = clamp(Math.round((DU.nudge + d) * 1000) / 1000, -0.6, 0.6); duRender(); }
+  async function duSave() {
+    if (!DU.blob || !DB.ok) { E.duStatus.textContent = !DB.ok ? 'This browser cannot store recordings. Use Share to send the duet somewhere safe.' : 'Nothing to save yet.'; return; }
+    var take = { id: 't' + Date.now(), createdAt: Date.now(), kept: true, status: 'done', kind: 'pitch', duet: true, mime: 'audio/wav', blob: DU.blob, durationSec: DU.dur };
+    await idb('takes', 'readwrite', function (os) { return os.put(take); });
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    logHist({ kind: 'duet', sec: DU.dur }); P.openTake = take.id; await loadTakes();
+    E.duStatus.textContent = 'Saved. Your duet is in My recordings below.'; E.duResult.hidden = true;
+  }
+  function duFileChosen() {
+    var f = E.duFile.files && E.duFile.files[0]; if (!f) return;
+    DU.file = f; DU.fileName = f.name.length > 28 ? f.name.slice(0, 25) + '…' : f.name; E.duFile.value = '';
+    idb('takes', 'readonly', function (os) { return os.getAll(); }).then(function (l) { duFill((l || []).sort(function (a, b) { return b.createdAt - a.createdAt; })); E.duSel.value = 'file'; E.duStatus.textContent = 'File chosen: ' + DU.fileName + '. Press Sing along.'; });
+  }
+
   /* ---------- guided path ---------- */
   var LRN_KEY = 'syncvox.learn.v1', LRN = { done: {} }, lrToastT = 0;
   try { var lj = JSON.parse(localStorage.getItem(LRN_KEY) || '{}'); if (lj && lj.done && typeof lj.done === 'object') LRN.done = lj.done; } catch (e) {}
@@ -7049,6 +7199,9 @@ function lessonStatus(hist, prog, done) {
   E.lrHi.addEventListener('click', function () { setGuideLang('hi'); renderLearn(); });
   E.phBtn.addEventListener('click', phStart);
   E.vqBtn.addEventListener('click', vqStart);
+  E.duBtn.addEventListener('click', duStart); E.duFileBtn.addEventListener('click', function () { E.duFile.click(); }); E.duFile.addEventListener('change', duFileChosen);
+  E.duEarly.addEventListener('click', function () { duNudge(-0.03); }); E.duLate.addEventListener('click', function () { duNudge(0.03); }); E.duSave.addEventListener('click', duSave);
+  E.duShare.addEventListener('click', function () { if (!DU.blob) return; try { navigator.share({ files: [new File([DU.blob], 'syncvox-duet.wav', { type: 'audio/wav' })], title: 'SyncVox duet' }).catch(function () {}); } catch (e) {} });
   E.phHear.addEventListener('click', phHear);
   E.phAro.addEventListener('click', function () { phLine('aroha'); });
   E.phAva.addEventListener('click', function () { phLine('avroha'); });
